@@ -1,0 +1,28 @@
+{
+  "stage": "generated",
+  "started": "2026-10-17T20:03:21.974Z",
+  "finished": "2026-10-17T20:11:57.801Z",
+  "tool": {
+    "sha": "4989a312f8a63b55fe801ba94320f4c6a74d3611",
+    "tag": "v0.1.1"
+  },
+  "engine": null,
+  "evaluation": {
+    "commit": "2f7f23a4f9b33975668587c1c4953e2cb70786a7",
+    "dirty": false
+  },
+  "node": "v24.13.1",
+  "inputs": {
+    "seeds": "1-2000",
+    "orderings": [
+      "document",
+      "reverse",
+      "shuffled"
+    ],
+    "trees": {
+      "document": "4989a31",
+      "reverse": "4989a31",
+      "shuffled": "4989a31"
+    }
+  }
+}

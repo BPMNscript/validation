@@ -1,0 +1,56 @@
+{
+  "stage": "purposive",
+  "started": "2026-10-17T19:42:24.088Z",
+  "finished": "2026-10-17T20:03:05.580Z",
+  "tool": {
+    "sha": "4989a312f8a63b55fe801ba94320f4c6a74d3611",
+    "tag": "v0.1.1"
+  },
+  "engine": {
+    "image": "operaton/operaton:2.1.0",
+    "digest": "sha256:0843bc2b4cedf1d01fdc965203f8c213c3d63a810d49c43fc141608a6f9bb813",
+    "additions": [
+      {
+        "url": "https://repo1.maven.org/maven2/org/apache/commons/commons-email2-jakarta/2.0.0-M1/commons-email2-jakarta-2.0.0-M1.jar",
+        "sha256": "32e11c2b79ce16ec924d38381ce262defbd3a48f5b62ca5f3076bd00ada67ab4"
+      },
+      {
+        "url": "https://repo1.maven.org/maven2/org/apache/commons/commons-email2-core/2.0.0-M1/commons-email2-core-2.0.0-M1.jar",
+        "sha256": "9a674939c8b932247db295360de9ede4131062cc0a7ce7c9581af493f36cdcb1"
+      },
+      {
+        "url": "https://repo1.maven.org/maven2/com/sun/mail/jakarta.mail/2.0.1/jakarta.mail-2.0.1.jar",
+        "sha256": "8988bdbde922ee173db7179e23393dd2258f3b64f708f41082e03f0e0494cc23"
+      }
+    ],
+    "version": "2.1.0",
+    "env": {
+      "SPRING_APPLICATION_JSON": "{\"operaton.bpm.generic-properties.properties\":{\"enforceHistoryTimeToLive\":false},\"operaton.bpm.job-execution.enabled\":false}"
+    }
+  },
+  "evaluation": {
+    "commit": "2f7f23a4f9b33975668587c1c4953e2cb70786a7",
+    "dirty": false
+  },
+  "node": "v24.13.1",
+  "inputs": {
+    "operaton": {
+      "repo": "https://github.com/operaton/operaton.git",
+      "commit": "412a246e3c5d8e1ce7408b255658d2e0b05c79c3",
+      "files": 2502
+    },
+    "camundaExamples": {
+      "repo": "https://github.com/camunda/camunda-bpm-examples.git",
+      "commit": "6c7f4c4adb4beb9a2f5d4c5e49fc1ddfc6dab3fc",
+      "files": 54
+    },
+    "counts": {
+      "example": 32,
+      "golden": 26,
+      "operaton-examples": 3,
+      "operaton-tests": 2341,
+      "operaton-other": 158,
+      "camunda-examples": 54
+    }
+  }
+}

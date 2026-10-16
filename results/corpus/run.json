@@ -1,0 +1,80 @@
+{
+  "stage": "corpus",
+  "started": "2026-10-18T14:26:23.386Z",
+  "finished": "2026-10-18T15:12:38.881Z",
+  "tool": {
+    "sha": "4989a312f8a63b55fe801ba94320f4c6a74d3611",
+    "tag": "v0.1.1"
+  },
+  "engine": {
+    "image": "operaton/operaton:2.1.0",
+    "digest": "sha256:0843bc2b4cedf1d01fdc965203f8c213c3d63a810d49c43fc141608a6f9bb813",
+    "additions": [
+      {
+        "url": "https://repo1.maven.org/maven2/org/apache/commons/commons-email2-jakarta/2.0.0-M1/commons-email2-jakarta-2.0.0-M1.jar",
+        "sha256": "32e11c2b79ce16ec924d38381ce262defbd3a48f5b62ca5f3076bd00ada67ab4"
+      },
+      {
+        "url": "https://repo1.maven.org/maven2/org/apache/commons/commons-email2-core/2.0.0-M1/commons-email2-core-2.0.0-M1.jar",
+        "sha256": "9a674939c8b932247db295360de9ede4131062cc0a7ce7c9581af493f36cdcb1"
+      },
+      {
+        "url": "https://repo1.maven.org/maven2/com/sun/mail/jakarta.mail/2.0.1/jakarta.mail-2.0.1.jar",
+        "sha256": "8988bdbde922ee173db7179e23393dd2258f3b64f708f41082e03f0e0494cc23"
+      }
+    ],
+    "version": "2.1.0",
+    "env": {
+      "SPRING_APPLICATION_JSON": "{\"operaton.bpm.generic-properties.properties\":{\"enforceHistoryTimeToLive\":false},\"operaton.bpm.job-execution.enabled\":false}"
+    }
+  },
+  "evaluation": {
+    "commit": "10679164901214dba6aba1f0eb8e70098e4b63db",
+    "dirty": false
+  },
+  "node": "v24.13.1",
+  "inputs": {
+    "frame": {
+      "source": {
+        "doi": "10.5281/zenodo.5903352",
+        "version": "2.0.0"
+      },
+      "sha256": "b784daf986b3885b03c47ba9c0445da8ce090ff3d221ad79f8e901b1691cf5cb",
+      "rows": 327436,
+      "artifacts": 74989,
+      "repositories": 17466
+    },
+    "acquisition": {
+      "started": "2026-10-17T20:18:21.847Z",
+      "finished": "2026-10-18T14:18:52.862Z",
+      "limit": null
+    },
+    "decay": {
+      "repositories": {
+        "total": 17415,
+        "resolved": 15550,
+        "branchMissing": 139,
+        "unavailable": 1726
+      },
+      "artifacts": {
+        "total": 74988,
+        "intact": 65546,
+        "changed": 823,
+        "missing": 1792,
+        "unavailable": 6827
+      },
+      "placeholder": {
+        "contents": 1,
+        "rows": 4543
+      }
+    },
+    "screening": {
+      "empty": 0,
+      "no-candidate": 57372,
+      "unparseable": 227,
+      "no-executable-process": 528,
+      "no-extension-usage": 927,
+      "prefiltered": 6492
+    }
+  }
+}

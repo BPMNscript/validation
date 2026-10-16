@@ -1,0 +1,77 @@
+import type { ModelComparison } from '../.tool/bpmnscript/tests/helpers/model-equivalence.ts';
+
+export const CATEGORIES = [
+  'EQUIVALENT',
+  'EQUIVALENT_BY_EXCEPTION',
+  'DIVERGENT',
+  'OUT_OF_SCOPE',
+  'TOOL_ERROR',
+  'INVALID_INPUT',
+] as const;
+
+export type Category = (typeof CATEGORIES)[number];
+
+type Numeral =
+  'i' | 'ii' | 'iii' | 'iv' | 'v' | 'vi' | 'vii' | 'viii' | 'ix' | 'x';
+
+/**
+ * Normalization name -> tolerance numeral, in the order of the pinned helper's
+ * `NORMALIZATIONS`. Only a real exception (`exception: true`) makes a pair
+ * EQUIVALENT_BY_EXCEPTION; the bookkeeping normalizations (id synthesis, element
+ * order) are not a deviation from the original.
+ */
+export const TOLERANCES: Record<
+  string,
+  { numeral: Numeral; exception: boolean }
+> = {
+  'synthesized-ids': { numeral: 'i', exception: false },
+  'gateway-names': { numeral: 'ii', exception: true },
+  'pass-through-gateways': { numeral: 'iii', exception: true },
+  'element-order': { numeral: 'iv', exception: false },
+  'expression-parse-trees': { numeral: 'v', exception: true },
+  'default-history-time-to-live': { numeral: 'vi', exception: true },
+  'implicit-end': { numeral: 'vii', exception: true },
+  'uncontrolled-flow': { numeral: 'viii', exception: true },
+  'unconditioned-last-route': { numeral: 'ix', exception: true },
+  'nested-forks': { numeral: 'x', exception: true },
+};
+
+export type Measurement =
+  | { kind: 'invalid-input'; reason: string }
+  | { kind: 'refused'; construct: string; reason: string; message: string }
+  | { kind: 'tool-error'; step: string; message: string }
+  | {
+      kind: 'compared';
+      level: ModelComparison;
+      normalizations: string[][];
+      warned: boolean;
+    };
+
+export function classify(m: Measurement): {
+  category: Category;
+  exceptions: string[];
+} {
+  switch (m.kind) {
+    case 'invalid-input':
+      return { category: 'INVALID_INPUT', exceptions: [] };
+    case 'refused':
+      return { category: 'OUT_OF_SCOPE', exceptions: [] };
+    case 'tool-error':
+      return { category: 'TOOL_ERROR', exceptions: [] };
+    case 'compared': {
+      const used = new Set<string>();
+      for (const name of m.normalizations.flat()) {
+        if (!(name in TOLERANCES))
+          throw new Error(`Unknown normalization: ${name}`);
+        if (TOLERANCES[name].exception) used.add(name);
+      }
+      if (m.level === 'restructured' || m.level === 'changed') {
+        return { category: 'DIVERGENT', exceptions: [] };
+      }
+      const exceptions = Object.keys(TOLERANCES).filter((n) => used.has(n));
+      return exceptions.length === 0
+        ? { category: 'EQUIVALENT', exceptions }
+        : { category: 'EQUIVALENT_BY_EXCEPTION', exceptions };
+    }
+  }
+}

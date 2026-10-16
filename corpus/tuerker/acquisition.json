@@ -1,0 +1,12 @@
+{
+  "frame": {
+    "source": {
+      "doi": "10.5281/zenodo.5903352",
+      "version": "2.0.0"
+    },
+    "sha256": "b784daf986b3885b03c47ba9c0445da8ce090ff3d221ad79f8e901b1691cf5cb"
+  },
+  "limit": null,
+  "started": "2026-10-17T20:18:21.847Z",
+  "finished": "2026-10-18T14:18:52.862Z"
+}
