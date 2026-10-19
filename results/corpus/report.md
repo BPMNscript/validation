@@ -1,9 +1,9 @@
 # Stage corpus
 
-- Run: 2026-10-18T15:12:38.881Z
+- Run: 2026-10-19T22:39:36.850Z
 - BPMNscript: v0.1.1 4989a312f8a63b55fe801ba94320f4c6a74d3611
 - Operaton: 2.1.0 (operaton/operaton:2.1.0@sha256:0843bc2b4cedf1d01fdc965203f8c213c3d63a810d49c43fc141608a6f9bb813)
-- Evaluation repository: 10679164901214dba6aba1f0eb8e70098e4b63db
+- Evaluation repository: 82231f056bb518acaff1131b6f0bcd1a2e6287c2
 
 ## Frame and decay
 
@@ -70,7 +70,12 @@ Raw weights every content by its frame copies, SHA-1 counts distinct contents, a
 | (viii) uncontrolled-flow | 413 (2.7%) | 286 (4.7%) | 281 (4.7%) |
 | (ix) unconditioned-last-route | 48 (0.3%) | 34 (0.6%) | 33 (0.6%) |
 | (x) nested-forks | 3 (0.0%) | 3 (0.0%) | 3 (0.1%) |
-| (viii) uncontrolled-flow, no-match error names the gateway | 26 (0.2%) | 17 (0.3%) | 17 (0.3%) |
+| (viii) uncontrolled-flow, engine error at the inserted gateway | 26 (0.2%) | 17 (0.3%) | 17 (0.3%) |
+
+| Divergence | Raw | SHA-1 |
+| --- | ---: | ---: |
+| DIVERGENT, every difference has a warning | 1375 (8.9%) | 787 (13.0%) |
+| DIVERGENT, some difference has no warning | 366 (2.4%) | 134 (2.2%) |
 
 ## Size bands
 

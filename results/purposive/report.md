@@ -1,9 +1,9 @@
 # Stage purposive
 
-- Run: 2026-10-17T20:03:05.580Z
+- Run: 2026-10-19T21:48:50.683Z
 - BPMNscript: v0.1.1 4989a312f8a63b55fe801ba94320f4c6a74d3611
 - Operaton: 2.1.0 (operaton/operaton:2.1.0@sha256:0843bc2b4cedf1d01fdc965203f8c213c3d63a810d49c43fc141608a6f9bb813)
-- Evaluation repository: 2f7f23a4f9b33975668587c1c4953e2cb70786a7
+- Evaluation repository: 82231f056bb518acaff1131b6f0bcd1a2e6287c2
 
 ## example (32)
 
@@ -27,7 +27,12 @@
 | (viii) uncontrolled-flow | 0 |
 | (ix) unconditioned-last-route | 0 |
 | (x) nested-forks | 0 |
-| (viii) uncontrolled-flow, no-match error names the gateway | 0 |
+| (viii) uncontrolled-flow, engine error at the inserted gateway | 0 |
+
+| Divergence | Count |
+| --- | ---: |
+| DIVERGENT, every difference has a warning | 0 |
+| DIVERGENT, some difference has no warning | 0 |
 
 | Model | Deploys as written | Category | Exceptions | Rebuild deploys | Construct or step |
 | --- | --- | --- | --- | --- | --- |
@@ -86,7 +91,12 @@
 | (viii) uncontrolled-flow | 2 |
 | (ix) unconditioned-last-route | 0 |
 | (x) nested-forks | 0 |
-| (viii) uncontrolled-flow, no-match error names the gateway | 0 |
+| (viii) uncontrolled-flow, engine error at the inserted gateway | 0 |
+
+| Divergence | Count |
+| --- | ---: |
+| DIVERGENT, every difference has a warning | 0 |
+| DIVERGENT, some difference has no warning | 0 |
 
 | Model | Deploys as written | Category | Exceptions | Rebuild deploys | Construct or step |
 | --- | --- | --- | --- | --- | --- |
@@ -139,7 +149,12 @@
 | (viii) uncontrolled-flow | 0 |
 | (ix) unconditioned-last-route | 0 |
 | (x) nested-forks | 0 |
-| (viii) uncontrolled-flow, no-match error names the gateway | 0 |
+| (viii) uncontrolled-flow, engine error at the inserted gateway | 0 |
+
+| Divergence | Count |
+| --- | ---: |
+| DIVERGENT, every difference has a warning | 1 |
+| DIVERGENT, some difference has no warning | 0 |
 
 | Divergence kind | Count | Examples |
 | --- | ---: | --- |
@@ -175,7 +190,12 @@
 | (viii) uncontrolled-flow | 21 |
 | (ix) unconditioned-last-route | 1 |
 | (x) nested-forks | 2 |
-| (viii) uncontrolled-flow, no-match error names the gateway | 2 |
+| (viii) uncontrolled-flow, engine error at the inserted gateway | 2 |
+
+| Divergence | Count |
+| --- | ---: |
+| DIVERGENT, every difference has a warning | 74 |
+| DIVERGENT, some difference has no warning | 58 |
 
 | Refusal | Count | Models |
 | --- | ---: | --- |
@@ -2647,7 +2667,12 @@
 | (viii) uncontrolled-flow | 1 |
 | (ix) unconditioned-last-route | 0 |
 | (x) nested-forks | 0 |
-| (viii) uncontrolled-flow, no-match error names the gateway | 0 |
+| (viii) uncontrolled-flow, engine error at the inserted gateway | 0 |
+
+| Divergence | Count |
+| --- | ---: |
+| DIVERGENT, every difference has a warning | 0 |
+| DIVERGENT, some difference has no warning | 0 |
 
 | Refusal | Count | Models |
 | --- | ---: | --- |
@@ -2837,7 +2862,12 @@
 | (viii) uncontrolled-flow | 0 |
 | (ix) unconditioned-last-route | 0 |
 | (x) nested-forks | 0 |
-| (viii) uncontrolled-flow, no-match error names the gateway | 0 |
+| (viii) uncontrolled-flow, engine error at the inserted gateway | 0 |
+
+| Divergence | Count |
+| --- | ---: |
+| DIVERGENT, every difference has a warning | 3 |
+| DIVERGENT, some difference has no warning | 0 |
 
 | Refusal | Count | Models |
 | --- | ---: | --- |

@@ -1,8 +1,8 @@
 # Stage generated
 
-- Run: 2026-10-17T20:11:57.801Z
+- Run: 2026-10-19T21:15:29.499Z
 - BPMNscript: v0.1.1 4989a312f8a63b55fe801ba94320f4c6a74d3611
-- Evaluation repository: 2f7f23a4f9b33975668587c1c4953e2cb70786a7
+- Evaluation repository: 82231f056bb518acaff1131b6f0bcd1a2e6287c2
 
 | Category | Count |
 | --- | ---: |
@@ -24,7 +24,12 @@
 | (viii) uncontrolled-flow | 15 |
 | (ix) unconditioned-last-route | 0 |
 | (x) nested-forks | 0 |
-| (viii) uncontrolled-flow, no-match error names the gateway | 0 |
+| (viii) uncontrolled-flow, engine error at the inserted gateway | 0 |
+
+| Divergence | Count |
+| --- | ---: |
+| DIVERGENT, every difference has a warning | 0 |
+| DIVERGENT, some difference has no warning | 0 |
 
 ## Ordering: document
 
