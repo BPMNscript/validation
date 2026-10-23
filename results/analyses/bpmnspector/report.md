@@ -1,8 +1,8 @@
 # Analysis bpmnspector
 
-- Run: 2026-10-23T11:48:56.956Z
+- Run: 2026-10-23T11:57:31.079Z
 - BPMNscript: v0.1.1 4989a312f8a63b55fe801ba94320f4c6a74d3611
-- Evaluation repository: f2dcc733ea73fe0c46716f1f5937bed956aa8723
+- Evaluation repository: b0cbca119f245d55750d6d484b6861def7e69171
 
 Tool: BPMNspector 1.1.0 (release jar, sha256 2bf1b40aabe376327ed641a5494deba602a8715d097d7cffab77d8b69b60a506), with jaxb-api 2.3.1 (sha1 8531ad5ac454cc2deb9d4d32c40c4d7451939b5d).
 Java: openjdk version "21.0.10" 2026-01-20 LTS.
