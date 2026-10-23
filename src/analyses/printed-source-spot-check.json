@@ -1,0 +1,27 @@
+[
+  {
+    "sha1": "4cdcb1cb941073c35e88d5ac98304e7cd2e2adfa",
+    "placement": "top",
+    "verdict": "A loop whose back edge is the gateway's default flow and whose exit is conditioned; no loop form of the DSL expresses it."
+  },
+  {
+    "sha1": "878c21f430b18a9f21582b35183a53396edc73cb",
+    "placement": "block",
+    "verdict": "A loop tested in the middle of its body; no loop form expresses it without duplicating an activity."
+  },
+  {
+    "sha1": "e25f364f6ecc283388eb0dad3c0ad3b956a9d94a",
+    "placement": "block",
+    "verdict": "Foldable into an if with an early end; the catalogue does not recognise the join."
+  },
+  {
+    "sha1": "2aef6528a98d73ae9d0b008647ddb10c7ff861c5",
+    "placement": "handler",
+    "verdict": "The handler body rejoins the flow, which the handler syntax prints as a goto."
+  },
+  {
+    "sha1": "c9c612bb1fe1187070226f2f3880fb588c225a8c",
+    "placement": "degraded",
+    "verdict": "Two unconditioned flows to one end event, a parallel split without a join; no block form is faithful."
+  }
+]

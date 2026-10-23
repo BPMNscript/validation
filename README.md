@@ -88,6 +88,25 @@ With the manifest in place, `npm run acquire` fetches exactly those files again 
 The stage keeps intact files that use Camunda or Operaton attributes and that Operaton deploys as written (`src/screen.ts`).
 The report counts them at three levels: every frame copy, every distinct file, and every group of files the helper calls structurally the same.
 
+## Analyses
+
+Three analyses look closer at results the stages recorded.
+Each writes `results/analyses/<name>/` and leaves the stages and their results untouched.
+
+```sh
+npm run analysis -- bpmnspector   # or conditions, printed-source
+npm run analysis -- conditions --out <dir>
+```
+
+| Analysis         | Measures                                                                                                        |
+| ---------------- | --------------------------------------------------------------------------------------------------------------- |
+| `bpmnspector`    | which golden files and MIWG reference models BPMNspector 1.1.0 accepts, and the rules the others violate        |
+| `conditions`     | the cause of each differing condition and route order in the divergent corpus models, and its warnings          |
+| `printed-source` | the `goto` statements and unstructured-region markers in the source printed for each model the importer accepts |
+
+`report.md` holds the tables, and `rows.jsonl` one row per model with counts and causes only, since each model keeps the licence of its repository.
+`bpmnspector` needs Java and downloads its jars into `.cache/bpmnspector-1.1.0/`, checking their checksums.
+
 ## Pins
 
 - `tool.json`: the BPMNscript commit and tag.

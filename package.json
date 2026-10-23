@@ -9,6 +9,7 @@
   "scripts": {
     "tool": "node src/tool.ts",
     "stage": "node src/stage.ts",
+    "analysis": "node src/analysis.ts",
     "test": "node --test \"src/**/!(*.e2e).test.ts\"",
     "test:e2e": "node --test \"src/**/*.e2e.test.ts\"",
     "typecheck": "tsc --noEmit",
