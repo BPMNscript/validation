@@ -7,23 +7,27 @@ import { toleranceDrift } from './stage.ts';
 
 test('the shared report tables count every category and name each exception with its numeral', () => {
   const rows: Row[] = [
-    { key: 'a', category: 'EQUIVALENT', exceptions: [] },
+    { key: 'a', category: 'EQUIVALENT', exceptions: [], engineReadDrops: 0 },
     {
       key: 'b',
       category: 'EQUIVALENT_BY_EXCEPTION',
       exceptions: ['gateway-names', 'pass-through-gateways'],
+      engineReadDrops: 2,
     },
     {
       key: 'c',
       category: 'EQUIVALENT_BY_EXCEPTION',
       exceptions: ['pass-through-gateways', 'uncontrolled-flow'],
       noMatchAtGateway: true,
+      engineReadDrops: 0,
     },
     { key: 'd', category: 'OUT_OF_SCOPE', exceptions: [] },
     { key: 'e', category: 'DIVERGENT', exceptions: [], unwarnedDifferences: 0 },
     { key: 'f', category: 'DIVERGENT', exceptions: [], unwarnedDifferences: 3 },
     { key: 'g', category: 'DIVERGENT', exceptions: [], warned: false },
     { key: 'h', category: 'DIVERGENT', exceptions: [], warned: true },
+    { key: 'i', category: 'DIVERGENT', exceptions: [] },
+    { key: 'j', category: 'INVALID_INPUT', exceptions: [] },
   ];
   assert.equal(
     sharedTables(rows),
@@ -32,11 +36,16 @@ test('the shared report tables count every category and name each exception with
       '| --- | ---: |',
       '| EQUIVALENT | 1 |',
       '| EQUIVALENT_BY_EXCEPTION | 2 |',
-      '| DIVERGENT | 4 |',
+      '| DIVERGENT | 5 |',
       '| OUT_OF_SCOPE | 1 |',
       '| TOOL_ERROR | 0 |',
-      '| INVALID_INPUT | 0 |',
-      '| Total | 8 |',
+      '| INVALID_INPUT | 1 |',
+      '| Total | 10 |',
+      '',
+      '| Pass rate | Count |',
+      '| --- | ---: |',
+      '| pass: equivalent | 3 (33.3%) |',
+      '| strict pass: nothing dropped that Operaton reads | 2 (22.2%) |',
       '',
       '| Exception | Count |',
       '| --- | ---: |',
@@ -55,7 +64,7 @@ test('the shared report tables count every category and name each exception with
       '| --- | ---: |',
       '| DIVERGENT, every difference has a warning | 1 |',
       '| DIVERGENT, some difference has no warning | 2 |',
-      '| DIVERGENT, warned, not matched to elements | 1 |',
+      '| DIVERGENT, warned, not matched to elements | 2 |',
       '',
     ].join('\n'),
   );
@@ -83,6 +92,27 @@ test('a generated row records whether its outcome carried any warning', () => {
     [false, true, true],
   );
   assert.equal(toRow('document', { seed: 2, valid: false }).warned, undefined);
+});
+
+test('a generated row carries the engine-read drops of its outcome, absent when the first import did not succeed', () => {
+  const clean = (drops?: number) =>
+    toRow('document', {
+      seed: 1,
+      valid: true,
+      outcome: {
+        cls: 'clean',
+        symptom: 'clean',
+        comparison: 'same',
+        printWarningCategories: [],
+        importWarningCategories: [],
+        engineReadDrops: drops,
+      },
+    });
+  const invalid = toRow('document', { seed: 2, valid: false });
+  assert.deepEqual(
+    [clean(0), clean(3), clean(), invalid].map((r) => r.engineReadDrops),
+    [0, 3, undefined, undefined],
+  );
 });
 
 test('the tolerance table must name exactly the helper normalizations, in order', () => {

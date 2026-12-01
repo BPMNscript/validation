@@ -1,5 +1,12 @@
 import { CATEGORIES, TOLERANCES, type Category } from './classify.ts';
-import { NO_MATCH, tolerance, WARNED_DIVERGENCE, type Row } from './report.ts';
+import {
+  NO_MATCH,
+  PASS_RATES,
+  share,
+  tolerance,
+  WARNED_DIVERGENCE,
+  type Row,
+} from './report.ts';
 import { BANDS } from './screen.ts';
 
 /** A row of the corpus stage: one distinct content (SHA-1) of the frame that passed the prefilter. */
@@ -103,10 +110,6 @@ export function levels(all: readonly CorpusRow[]) {
   };
 }
 
-const pct = (n: number, total: number) =>
-  total === 0 ? '-' : `${((100 * n) / total).toFixed(1)}%`;
-const share = (n: number, total: number) => `${n} (${pct(n, total)})`;
-
 const table = (head: string[], lines: (string | number)[][]) =>
   [
     `| ${head.join(' | ')} |`,
@@ -183,10 +186,17 @@ export function render(all: Row[], inputs: Record<string, unknown>): string {
     inventoried.reduce((n, r) => n + f(r) * (weighted ? r.copies : 1), 0);
   const labels = (w: boolean) =>
     `${sum((r) => inv(r).labels.preserved, w)} of ${sum((r) => inv(r).labels.original, w)}`;
-  const equivalent = population.filter(
-    (r) =>
-      r.category === 'EQUIVALENT' || r.category === 'EQUIVALENT_BY_EXCEPTION',
-  );
+  const atRawAndSha1 = ([label, p]: [string, (r: Row) => boolean]) => {
+    const hit = population.filter(p);
+    return [
+      label,
+      share(
+        hit.reduce((n, r) => n + r.copies, 0),
+        l.population.raw,
+      ),
+      share(hit.length, l.population.sha1),
+    ];
+  };
   const optional = (title: string, head: string[], lines: unknown[][]) =>
     lines.length === 0
       ? []
@@ -254,6 +264,9 @@ export function render(all: Row[], inputs: Record<string, unknown>): string {
         ['Total', l.population.raw, l.population.sha1, l.population.structural],
       ],
     ),
+    // A structural group can mix warnings, which its key does not cover, so
+    // the pass rates and the divergence split stop at SHA-1.
+    table(['Pass rate', 'Raw', 'SHA-1'], PASS_RATES.map(atRawAndSha1)),
     table(
       ['Exception', 'Raw', 'SHA-1', 'Structural'],
       [
@@ -261,22 +274,7 @@ export function render(all: Row[], inputs: Record<string, unknown>): string {
         [NO_MATCH, ...triple(l.noMatchAtGateway)],
       ],
     ),
-    // A structural group can mix warnings, which its key does not cover, so
-    // these counts stop at SHA-1.
-    table(
-      ['Divergence', 'Raw', 'SHA-1'],
-      WARNED_DIVERGENCE.map(([label, p]) => {
-        const hit = population.filter(p);
-        return [
-          label,
-          share(
-            hit.reduce((n, r) => n + r.copies, 0),
-            l.population.raw,
-          ),
-          share(hit.length, l.population.sha1),
-        ];
-      }),
-    ),
+    table(['Divergence', 'Raw', 'SHA-1'], WARNED_DIVERGENCE.map(atRawAndSha1)),
     '## Size bands',
     '',
     table(
@@ -321,11 +319,6 @@ export function render(all: Row[], inputs: Record<string, unknown>): string {
       byLabel(population, (r) =>
         r.category === 'TOOL_ERROR' ? [String(r.step)] : [],
       ),
-    ),
-    ...optional(
-      'Rebuild deploys among equivalent rows',
-      ['Rebuild deploys', 'Raw', 'SHA-1'],
-      byLabel(equivalent, (r) => [r.rebuildDeploys ? 'yes' : 'no']),
     ),
     '## Information loss',
     '',

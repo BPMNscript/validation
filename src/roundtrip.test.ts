@@ -11,6 +11,7 @@ import {
   type BpmnProcess,
 } from '../.tool/bpmnscript/packages/transform/out/index.js';
 import { compareModels } from '../.tool/bpmnscript/tests/helpers/model-equivalence.ts';
+import { classify } from './classify.ts';
 import {
   differenceKinds,
   failsAtInsertedGateway,
@@ -117,6 +118,7 @@ const rows: [string, string, Seen][] = [
       rebuilt: true,
       printWarnings: 0,
       importWarnings: {},
+      engineReadDrops: 0,
       inventory: {
         layoutRegenerated: false,
         idsReplaced: 2,
@@ -143,6 +145,7 @@ const rows: [string, string, Seen][] = [
       rebuilt: true,
       printWarnings: 1,
       importWarnings: { lane: 1 },
+      engineReadDrops: 0,
       inventory: {
         layoutRegenerated: true,
         idsReplaced: 8,
@@ -168,6 +171,7 @@ const rows: [string, string, Seen][] = [
       rebuilt: true,
       printWarnings: 0,
       importWarnings: {},
+      engineReadDrops: 0,
       inventory: {
         layoutRegenerated: false,
         idsReplaced: 5,
@@ -207,6 +211,30 @@ for (const [title, xml, expected] of rows) {
     assert.deepEqual({ ...rest, rebuilt: rebuilt !== undefined }, expected);
   });
 }
+
+test('a model that drops a setting Operaton reads is equivalent but counts the drop', async () => {
+  const listener = executable(`
+  <bpmn:extensionElements>
+    <operaton:executionListener event="start" expression="\${log}" />
+  </bpmn:extensionElements>
+  <bpmn:startEvent id="begin" />
+  <bpmn:sequenceFlow id="f1" sourceRef="begin" targetRef="done" />
+  <bpmn:endEvent id="done" />`);
+  const control = executable(`
+  <bpmn:startEvent id="begin" />
+  <bpmn:sequenceFlow id="f1" sourceRef="begin" targetRef="done" />
+  <bpmn:endEvent id="done" />`);
+  const seen = await Promise.all(
+    [listener, control].map(async (xml) => {
+      const r = await roundTrip(xml, await mkdtemp(join(dir, 'doc-')));
+      return [r.engineReadDrops, classify(r.measurement).category];
+    }),
+  );
+  assert.deepEqual(seen, [
+    [1, 'EQUIVALENT'],
+    [0, 'EQUIVALENT'],
+  ]);
+});
 
 test('refusals share a reason exactly when they differ only in ids, names and counts', async () => {
   const processes = (n: number, flag = 'isExecutable="false"') =>

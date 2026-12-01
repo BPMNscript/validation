@@ -32,6 +32,8 @@ export type FuzzRow = {
     printWarningCategories: string[];
     importWarningCategories: string[];
     secondPassStable?: boolean;
+    /** Present only when the first import succeeded. */
+    engineReadDrops?: number;
   };
 };
 
@@ -90,6 +92,9 @@ export function toRow(ordering: Ordering, r: FuzzRow): Row {
     ...(o && {
       warned:
         o.printWarningCategories.length + o.importWarningCategories.length > 0,
+    }),
+    ...(o?.engineReadDrops !== undefined && {
+      engineReadDrops: o.engineReadDrops,
     }),
     ...(o?.secondPassStable !== undefined && {
       secondPassStable: o.secondPassStable,

@@ -50,30 +50,47 @@ The helper reports facts, and `src/classify.ts` turns them into exactly one cate
 - `EQUIVALENT_BY_EXCEPTION`: they match after one or more of the tolerances below, and the row names which.
 - `DIVERGENT`: the models still differ after every tolerance.
 - `OUT_OF_SCOPE`: BPMNscript refused the model and named the construct it can't express.
-- `TOOL_ERROR`: the CLI crashed, timed out, or wrote something it couldn't read back.
+- `TOOL_ERROR`: the CLI crashed, timed out, or wrote something it couldn't read back, or the engine refuses a rebuild although it deploys the original (step `deploy`).
 - `INVALID_INPUT`: the input isn't part of the population, for example an original Operaton refuses to deploy.
 
 The stages marked "Engine" deploy both the original and the rebuild to Operaton, then delete them again.
 An original the engine refuses is `INVALID_INPUT`, and whether the rebuild deploys is recorded beside the category.
 Any engine error other than a refusal of the document stops the stage.
 
+## Pass rates
+
+Every report states two rates over the rows outside `INVALID_INPUT`:
+
+- The pass rate is the share of rows that are `EQUIVALENT` or `EQUIVALENT_BY_EXCEPTION`.
+- The strict pass rate is the share of those rows that also lost nothing Operaton reads.
+  The importer marks each warning that reports a drop of content the engine reads when it deploys or runs the original, and `engineReadDrops` counts them per row.
+  A strict pass is a pass with `engineReadDrops` 0.
+  A row that never reached a successful import has no count and is no pass.
+
+The corpus report gives both rates for every frame copy and for every distinct file.
+It gives no structural rate, because the files of a structural group can differ in their warnings.
+
 ## Tolerances
 
-|        | Tolerance                    | The rebuild may differ by                                       |
-| ------ | ---------------------------- | --------------------------------------------------------------- |
-| (i)    | synthesized ids              | ids the compiler mints (bookkeeping)                            |
-| (ii)   | gateway names                | a gateway's label                                               |
-| (iii)  | pass-through gateways        | a gateway with one way in and one way out                       |
-| (iv)   | element order                | the order elements are listed in (bookkeeping)                  |
-| (v)    | expression parse trees       | an expression rewritten to an equivalent form                   |
-| (vi)   | default history time to live | `P30D` where the original sets none                             |
-| (vii)  | implicit end                 | an unnamed end event after a step with no outgoing flow         |
-| (viii) | uncontrolled flow            | an explicit gateway where flows entered or left a step directly |
-| (ix)   | unconditioned last route     | the last route of an exclusive split marked as the default      |
-| (x)    | nested forks                 | one flat parallel fork instead of two nested ones               |
+|        | Tolerance                    | The rebuild may differ by                                                                                             |
+| ------ | ---------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| (i)    | synthesized ids              | ids the compiler mints (bookkeeping)                                                                                  |
+| (ii)   | gateway names                | a gateway's label                                                                                                     |
+| (iii)  | pass-through gateways        | a gateway with one way in and one way out                                                                             |
+| (iv)   | element order                | the order elements are listed in (bookkeeping)                                                                        |
+| (v)    | expression parse trees       | an expression rewritten to an equivalent form, such as `#{...}` written back as `${...}`                              |
+| (vi)   | default history time to live | `P30D` where the original sets none                                                                                   |
+| (vii)  | implicit end                 | an unnamed end event after a step with no outgoing flow                                                               |
+| (viii) | uncontrolled flow            | an explicit gateway where flows entered or left a step directly, unless the step's own scope evaluates the conditions |
+| (ix)   | unconditioned last route     | the last route of an exclusive split marked as the default                                                            |
+| (x)    | nested forks                 | one flat parallel fork instead of two nested ones                                                                     |
+| (xi)   | dangling error reference     | a declared `bpmn:error` whose code equals an `errorRef` that resolved to no root                                      |
 
 Bookkeeping never makes a row an exception.
-Under (viii), a run where no condition holds fails with an error naming the inserted gateway instead of the step, so the reports count those rows on their own line.
+A `DIVERGENT` row falls on exactly one of three lines of the report: every remaining difference is on an element with a warning, some difference is on an element without one, or the row carries a warning that is not matched to elements (a generated program records only whether it was warned).
+Under (viii), the step's own scope evaluates the conditions when the step has input or output parameters, an end listener, or a loop, or is a sub-process, so the tolerance does not apply there.
+A run where no condition holds fails with an error naming the inserted gateway instead of the step, and the reports count those rows on their own line.
+That line covers a step with two or more conditioned flows and no default, since a single conditioned flow gets no gateway.
 The stage runner refuses to start when this list and the helper's list disagree.
 
 ## Mined corpus
@@ -121,6 +138,7 @@ The engine runs with `enforceHistoryTimeToLive` and the job executor switched of
 Each stage writes three files:
 
 - `results.jsonl`: one row per model, sorted by key.
+  Every row that reached an import records `engineReadDrops`.
   A `DIVERGENT` row lists what differs in `differenceKinds`, and in `unwarnedDifferences` how many of those differences are on an element without a warning (see `unwarnedDifferences` in `src/roundtrip.ts`).
 - `run.json`: the pins, the engine settings, and the commit of this repository.
 - `report.md`: the tables.

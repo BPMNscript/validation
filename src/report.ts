@@ -46,11 +46,39 @@ export const WARNED_DIVERGENCE: [string, (r: Row) => boolean][] = [
   ],
 ];
 
+/**
+ * The two rates a report states over the deployable rows. A pass is an
+ * equivalent row; a strict pass also lost nothing Operaton reads, meaning its
+ * `engineReadDrops` is 0 (a row that never reached an import has none and
+ * is no pass).
+ */
+export const PASS_RATES: [string, (r: Row) => boolean][] = [
+  [
+    'pass: equivalent',
+    (r) =>
+      r.category === 'EQUIVALENT' || r.category === 'EQUIVALENT_BY_EXCEPTION',
+  ],
+  [
+    'strict pass: nothing dropped that Operaton reads',
+    (r) =>
+      (r.category === 'EQUIVALENT' ||
+        r.category === 'EQUIVALENT_BY_EXCEPTION') &&
+      r.engineReadDrops === 0,
+  ],
+];
+
+export const pct = (n: number, total: number): string =>
+  total === 0 ? '-' : `${((100 * n) / total).toFixed(1)}%`;
+
+/** A count with its share of `total`, e.g. `3 (33.3%)`. */
+export const share = (n: number, total: number): string =>
+  `${n} (${pct(n, total)})`;
+
 /** A boolean cell; `-` when the row does not record the value. */
 export const yesNo = (v: unknown): string =>
   v === undefined ? '-' : v ? 'yes' : 'no';
 
-const table = (head: string, lines: [string, number][]): string =>
+const table = (head: string, lines: [string, number | string][]): string =>
   [
     `| ${head} | Count |`,
     '| --- | ---: |',
@@ -59,8 +87,9 @@ const table = (head: string, lines: [string, number][]): string =>
   ].join('\n');
 
 /**
- * The tables every stage report starts with: rows per category and rows per
- * real exception, each printed even at zero so two reports line up.
+ * The tables every stage report starts with: rows per category, the pass
+ * rates, rows per real exception and the divergence split, each printed even
+ * at zero so two reports line up.
  */
 export function sharedTables(rows: readonly Row[]): string {
   const count = (pred: (r: Row) => boolean) => rows.filter(pred).length;
@@ -71,6 +100,14 @@ export function sharedTables(rows: readonly Row[]): string {
     ]),
     ['Total', rows.length],
   ]);
+  const deployed = rows.filter((r) => r.category !== 'INVALID_INPUT');
+  const rates = table(
+    'Pass rate',
+    PASS_RATES.map(([label, p]): [string, string] => [
+      label,
+      share(deployed.filter(p).length, deployed.length),
+    ]),
+  );
   const exceptions = table(
     'Exception',
     Object.keys(TOLERANCES)
@@ -85,7 +122,7 @@ export function sharedTables(rows: readonly Row[]): string {
     'Divergence',
     WARNED_DIVERGENCE.map(([label, p]): [string, number] => [label, count(p)]),
   );
-  return `${categories}\n${exceptions}\n${warned}`;
+  return `${categories}\n${rates}\n${exceptions}\n${warned}`;
 }
 
 /**

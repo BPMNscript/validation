@@ -42,6 +42,11 @@ export type RoundTripResult = {
   unwarnedDifferences?: number;
   printWarnings: number;
   importWarnings: Record<string, number>;
+  /**
+   * Import warnings that report a drop of content Operaton reads. Set on every
+   * result whose first import succeeded, and absent before that.
+   */
+  engineReadDrops?: number;
 };
 
 type Exit = { code: number; stderr: string; timedOut: boolean };
@@ -192,11 +197,17 @@ export async function roundTrip(
     }
     return toolError('import', (err as Error).message);
   }
+  const engineReadDrops = original.warnings.filter(
+    (w) => w.engineReads === true,
+  ).length;
   if (parsed.code === 1) {
-    return toolError(
-      'import',
-      `the CLI refused a document the importer reads: ${parsed.stderr}`,
-    );
+    return {
+      ...toolError(
+        'import',
+        `the CLI refused a document the importer reads: ${parsed.stderr}`,
+      ),
+      engineReadDrops,
+    };
   }
 
   const importWarnings: Record<string, number> = {};
@@ -207,7 +218,10 @@ export async function roundTrip(
   try {
     printed = irToDsl(original.ir).warnings;
   } catch (err) {
-    return toolError('print', (err as Error).message);
+    return {
+      ...toolError('print', (err as Error).message),
+      engineReadDrops,
+    };
   }
   const printWarnings = printed.length;
   const measured = (
@@ -217,6 +231,7 @@ export async function roundTrip(
     measurement,
     printWarnings,
     importWarnings,
+    engineReadDrops,
     ...rest,
   });
 
@@ -313,12 +328,13 @@ export async function roundTripRow(
       rt.measurement.kind === 'compared'
         ? { ...rt.measurement, rebuildDeploys: rebuild?.deployed }
         : rt.measurement;
+    const verdict = classify(m);
     const refused =
       m.kind === 'compared' &&
       rebuild?.deployed === false &&
-      classify(m).category === 'TOOL_ERROR';
+      verdict.category === 'TOOL_ERROR';
     return {
-      ...classify(m),
+      ...verdict,
       rebuildDeploys: rebuild?.deployed,
       rebuildError: rebuild?.error,
       level: m.kind === 'compared' ? m.level : undefined,
@@ -332,6 +348,7 @@ export async function roundTripRow(
           : undefined,
       importWarnings: rt.importWarnings,
       printWarnings: rt.printWarnings,
+      engineReadDrops: rt.engineReadDrops,
       inventory: rt.inventory,
       differenceKinds: rt.differenceKinds,
       noMatchAtGateway: rt.noMatchAtGateway,
