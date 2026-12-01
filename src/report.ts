@@ -47,7 +47,7 @@ export const WARNED_DIVERGENCE: [string, (r: Row) => boolean][] = [
 ];
 
 /**
- * The two rates a report states over the deployable rows. A pass is an
+ * The two rates a report states over the rows outside `INVALID_INPUT`. A pass is an
  * equivalent row; a strict pass also lost nothing Operaton reads, meaning its
  * `engineReadDrops` is 0 (a row that never reached an import has none and
  * is no pass).
@@ -100,12 +100,12 @@ export function sharedTables(rows: readonly Row[]): string {
     ]),
     ['Total', rows.length],
   ]);
-  const deployed = rows.filter((r) => r.category !== 'INVALID_INPUT');
+  const measured = rows.filter((r) => r.category !== 'INVALID_INPUT');
   const rates = table(
     'Pass rate',
     PASS_RATES.map(([label, p]): [string, string] => [
       label,
-      share(deployed.filter(p).length, deployed.length),
+      share(measured.filter(p).length, measured.length),
     ]),
   );
   const exceptions = table(

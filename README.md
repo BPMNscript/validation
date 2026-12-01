@@ -50,7 +50,7 @@ The helper reports facts, and `src/classify.ts` turns them into exactly one cate
 - `EQUIVALENT_BY_EXCEPTION`: they match after one or more of the tolerances below, and the row names which.
 - `DIVERGENT`: the models still differ after every tolerance.
 - `OUT_OF_SCOPE`: BPMNscript refused the model and named the construct it can't express.
-- `TOOL_ERROR`: the CLI crashed, timed out, or wrote something it couldn't read back, or the engine refuses a rebuild although it deploys the original (step `deploy`).
+- `TOOL_ERROR`: the CLI crashed, timed out, or wrote something it couldn't read back, or the models match but the engine refuses the rebuild although it deploys the original (step `deploy`).
 - `INVALID_INPUT`: the input isn't part of the population, for example an original Operaton refuses to deploy.
 
 The stages marked "Engine" deploy both the original and the rebuild to Operaton, then delete them again.
@@ -59,10 +59,10 @@ Any engine error other than a refusal of the document stops the stage.
 
 ## Pass rates
 
-Every report states two rates over the rows outside `INVALID_INPUT`:
+Every round-trip report states two rates over the rows outside `INVALID_INPUT`:
 
 - The pass rate is the share of rows that are `EQUIVALENT` or `EQUIVALENT_BY_EXCEPTION`.
-- The strict pass rate is the share of those rows that also lost nothing Operaton reads.
+- The strict pass rate is the share of rows that pass and also lost nothing Operaton reads, over the same rows.
   The importer marks each warning that reports a drop of content the engine reads when it deploys or runs the original, and `engineReadDrops` counts them per row.
   A strict pass is a pass with `engineReadDrops` 0.
   A row that never reached a successful import has no count and is no pass.
@@ -84,13 +84,15 @@ It gives no structural rate, because the files of a structural group can differ 
 | (viii) | uncontrolled flow            | an explicit gateway where flows entered or left a step directly, unless the step's own scope evaluates the conditions |
 | (ix)   | unconditioned last route     | the last route of an exclusive split marked as the default                                                            |
 | (x)    | nested forks                 | one flat parallel fork instead of two nested ones                                                                     |
-| (xi)   | dangling error reference     | a declared `bpmn:error` whose code equals an `errorRef` that resolved to no root                                      |
+| (xi)   | dangling error reference     | a declared `bpmn:error` without a message whose code equals an `errorRef` that resolved to no root                    |
 
 Bookkeeping never makes a row an exception.
 A `DIVERGENT` row falls on exactly one of three lines of the report: every remaining difference is on an element with a warning, some difference is on an element without one, or the row carries a warning that is not matched to elements (a generated program records only whether it was warned).
-Under (viii), the step's own scope evaluates the conditions when the step has input or output parameters, an end listener, or a loop, or is a sub-process, so the tolerance does not apply there.
+(viii) does not apply when Operaton runs the step as its own scope and the inserted fork carries a condition.
+The helper's `evaluatesInOwnScope` lists every such case, for example input or output parameters, an end listener, a loop, a boundary event, a sub-process or a call activity.
+It also does not apply to a script task or an expression service task when the process has an error event sub-process or an error boundary event anywhere, because those steps call the next flow inside their error propagation and a condition that throws then reaches the catcher.
 A run where no condition holds fails with an error naming the inserted gateway instead of the step, and the reports count those rows on their own line.
-That line covers a step with two or more conditioned flows and no default, since a single conditioned flow gets no gateway.
+That line covers a step that leaves through two or more flows, all conditioned, and no default, since a single conditioned flow gets no gateway.
 The stage runner refuses to start when this list and the helper's list disagree.
 
 ## Mined corpus
@@ -127,6 +129,7 @@ npm run analysis -- conditions --out <dir>
 ## Pins
 
 - `tool.json`: the BPMNscript commit and tag.
+  The tag is null for an untagged commit, and `BPMNSCRIPT_REPO` makes `npm run tool` clone from a local checkout instead of `repo`.
 - `engine/Dockerfile`: the Operaton image by digest, plus the three mail libraries it needs, with checksums.
 - `src/fetch.ts`: the commits of the MIWG suite and the Operaton and Camunda 7 repositories.
 - `src/frame.ts`: the corpus frame by DOI and checksum.
@@ -138,7 +141,7 @@ The engine runs with `enforceHistoryTimeToLive` and the job executor switched of
 Each stage writes three files:
 
 - `results.jsonl`: one row per model, sorted by key.
-  Every row that reached an import records `engineReadDrops`.
+  Every row whose import succeeded records `engineReadDrops`.
   A `DIVERGENT` row lists what differs in `differenceKinds`, and in `unwarnedDifferences` how many of those differences are on an element without a warning (see `unwarnedDifferences` in `src/roundtrip.ts`).
 - `run.json`: the pins, the engine settings, and the commit of this repository.
 - `report.md`: the tables.
