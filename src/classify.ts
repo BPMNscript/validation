@@ -12,7 +12,7 @@ export const CATEGORIES = [
 export type Category = (typeof CATEGORIES)[number];
 
 type Numeral =
-  'i' | 'ii' | 'iii' | 'iv' | 'v' | 'vi' | 'vii' | 'viii' | 'ix' | 'x';
+  'i' | 'ii' | 'iii' | 'iv' | 'v' | 'vi' | 'vii' | 'viii' | 'ix' | 'x' | 'xi';
 
 /**
  * Normalization name -> tolerance numeral, in the order of the pinned helper's
@@ -34,6 +34,7 @@ export const TOLERANCES: Record<
   'uncontrolled-flow': { numeral: 'viii', exception: true },
   'unconditioned-last-route': { numeral: 'ix', exception: true },
   'nested-forks': { numeral: 'x', exception: true },
+  'dangling-error-reference': { numeral: 'xi', exception: true },
 };
 
 export type Measurement =

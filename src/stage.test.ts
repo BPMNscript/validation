@@ -48,6 +48,7 @@ test('the shared report tables count every category and name each exception with
       '| (viii) uncontrolled-flow | 1 |',
       '| (ix) unconditioned-last-route | 0 |',
       '| (x) nested-forks | 0 |',
+      '| (xi) dangling-error-reference | 0 |',
       '| (viii) uncontrolled-flow, engine error at the inserted gateway | 1 |',
       '',
       '| Divergence | Count |',

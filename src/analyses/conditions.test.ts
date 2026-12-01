@@ -208,12 +208,12 @@ test('a route-order difference has the causes of its routes, and a loop head kee
   ]);
 });
 
-test('the helper internals keep the sigil of a body and reduce a model', async () => {
+test('the helper internals give both openers one sigil and reduce a model', async () => {
   const { canonicalExpressions, reduce } = await loadHelperInternals();
   const canonical = (c: string) =>
     canonicalExpressions({ conditionExpression: c }).conditionExpression;
-  assert.equal(canonical('#{ok}').slice(1), canonical('${ok}').slice(1));
-  assert.deepEqual([canonical('#{ok}')[0], canonical('${ok}')[0]], ['#', '$']);
+  assert.equal(canonical('#{ok}'), canonical('${ok}'));
+  assert.equal(canonical('${ok}')[0], '$');
   const { ir } = await xmlToIr(`<?xml version="1.0" encoding="UTF-8"?>
 <bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:camunda="http://camunda.org/schema/1.0/bpmn" id="d">
   <bpmn:process id="p" isExecutable="true">

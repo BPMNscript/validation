@@ -65,6 +65,7 @@ test('the three levels count copies, contents and structural groups, split group
       'uncontrolled-flow': zero,
       'unconditioned-last-route': zero,
       'nested-forks': zero,
+      'dangling-error-reference': zero,
     },
     noMatchAtGateway: zero,
     bands: {

@@ -55,6 +55,12 @@ const rows: [string, Measurement, Category, string[]][] = [
     ['gateway-names', 'default-history-time-to-live'],
   ],
   [
+    'a dangling error reference is the named exception (xi)',
+    compared('canonical', [['dangling-error-reference']]),
+    'EQUIVALENT_BY_EXCEPTION',
+    ['dangling-error-reference'],
+  ],
+  [
     'a restructured pair stays divergent even with exceptions',
     compared('restructured', [['gateway-names']]),
     'DIVERGENT',
