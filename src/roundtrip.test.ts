@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { createServer } from 'node:http';
+import type { AddressInfo } from 'node:net';
 import { after, before, test } from 'node:test';
 import {
   UnsupportedConstructError,
@@ -11,8 +13,10 @@ import {
 import { compareModels } from '../.tool/bpmnscript/tests/helpers/model-equivalence.ts';
 import {
   differenceKinds,
+  failsAtInsertedGateway,
   refusalReason,
   roundTrip,
+  roundTripRow,
   unwarnedDifferences,
   type RoundTripResult,
 } from './roundtrip.ts';
@@ -313,4 +317,85 @@ test('a difference has a warning when its element has one, or the element a gate
     ]),
     cases.map(([title, , n]) => [title, n]),
   );
+});
+
+const SMALL_COND =
+  '<bpmn:sequenceFlow id="small" sourceRef="review" targetRef="pay"><bpmn:conditionExpression>${amount &lt; 50}</bpmn:conditionExpression></bpmn:sequenceFlow>';
+const SMALL_PLAIN =
+  '<bpmn:sequenceFlow id="small" sourceRef="review" targetRef="pay" />';
+
+const NESTED_SPLIT = executable(`
+  <bpmn:startEvent id="begin" />
+  <bpmn:sequenceFlow id="f1" sourceRef="begin" targetRef="sub" />
+  <bpmn:subProcess id="sub">
+    <bpmn:startEvent id="inner" />
+    <bpmn:sequenceFlow id="g1" sourceRef="inner" targetRef="review" />
+    <bpmn:userTask id="review" name="Review" />
+    <bpmn:sequenceFlow id="g2" sourceRef="review" targetRef="a"><bpmn:conditionExpression>\${x == 1}</bpmn:conditionExpression></bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="g3" sourceRef="review" targetRef="b"><bpmn:conditionExpression>\${x == 2}</bpmn:conditionExpression></bpmn:sequenceFlow>
+    <bpmn:endEvent id="a" />
+    <bpmn:endEvent id="b" />
+  </bpmn:subProcess>
+  <bpmn:sequenceFlow id="f2" sourceRef="sub" targetRef="done" />
+  <bpmn:endEvent id="done" />`);
+
+const insertedGatewayRows: [string, string, boolean][] = [
+  ['one conditioned flow gets no inserted gateway', fromReview(''), false],
+  ['two conditioned flows meet the inserted gateway', CONDITIONED_ONLY, true],
+  [
+    'two conditioned flows with a default leave through the default',
+    fromReview(SMALL_COND, ' default="small"'),
+    false,
+  ],
+  [
+    'a conditioned and a plain flow need no inserted gateway',
+    fromReview(SMALL_PLAIN),
+    false,
+  ],
+  ['a conditioned split inside a sub-process counts', NESTED_SPLIT, true],
+];
+
+test('only a step left through two or more conditioned flows without a default fails at the inserted gateway', async () => {
+  const seen = await Promise.all(
+    insertedGatewayRows.map(async ([title, xml]) => [
+      title,
+      failsAtInsertedGateway((await xmlToIr(xml)).ir),
+    ]),
+  );
+  assert.deepEqual(
+    seen,
+    insertedGatewayRows.map(([title, , fails]) => [title, fails]),
+  );
+});
+
+test('an equivalent round trip whose rebuild the engine refuses is a tool error at deploy', async () => {
+  const refusal = 'ENGINE-09003 Unknown property used in expression';
+  const server = createServer((req, res) => {
+    res.writeHead(500, { 'content-type': 'application/json' });
+    res.end(
+      JSON.stringify({ type: 'ProcessEngineException', message: refusal }),
+    );
+  });
+  await new Promise<void>((ok) => server.listen(0, '127.0.0.1', ok));
+  const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+  try {
+    const row = await roundTripRow(
+      { url, version: 'stub', stop: async () => {} },
+      PLAIN,
+      'plain',
+    );
+    assert.deepEqual(
+      [
+        row.category,
+        row.exceptions,
+        row.step,
+        row.message,
+        row.rebuildDeploys,
+        row.rebuildError,
+      ],
+      ['TOOL_ERROR', [], 'deploy', refusal, false, refusal],
+    );
+  } finally {
+    server.close();
+  }
 });

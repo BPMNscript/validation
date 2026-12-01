@@ -5,7 +5,14 @@ import { classify, type Category, type Measurement } from './classify.ts';
 const compared = (
   level: 'same' | 'canonical' | 'restructured' | 'changed',
   normalizations: string[][],
-): Measurement => ({ kind: 'compared', level, normalizations, warned: false });
+  rebuildDeploys?: boolean,
+): Measurement => ({
+  kind: 'compared',
+  level,
+  normalizations,
+  warned: false,
+  rebuildDeploys,
+});
 
 const rows: [string, Measurement, Category, string[]][] = [
   [
@@ -50,6 +57,36 @@ const rows: [string, Measurement, Category, string[]][] = [
   [
     'a restructured pair stays divergent even with exceptions',
     compared('restructured', [['gateway-names']]),
+    'DIVERGENT',
+    [],
+  ],
+  [
+    'an equivalent pair whose rebuild the engine refuses is a tool error',
+    compared('same', [], false),
+    'TOOL_ERROR',
+    [],
+  ],
+  [
+    'an exception pair whose rebuild the engine refuses is a tool error without exceptions',
+    compared('canonical', [['gateway-names']], false),
+    'TOOL_ERROR',
+    [],
+  ],
+  [
+    'an equivalent pair whose rebuild deploys stays equivalent',
+    compared('same', [], true),
+    'EQUIVALENT',
+    [],
+  ],
+  [
+    'an exception pair whose rebuild deploys keeps its exception',
+    compared('canonical', [['gateway-names']], true),
+    'EQUIVALENT_BY_EXCEPTION',
+    ['gateway-names'],
+  ],
+  [
+    'a divergent pair stays divergent when its rebuild is refused',
+    compared('changed', [], false),
     'DIVERGENT',
     [],
   ],

@@ -309,7 +309,14 @@ export async function roundTripRow(
       rt.rebuilt === undefined
         ? undefined
         : await deploy(engine, rt.rebuilt, rebuildName);
-    const m = rt.measurement;
+    const m: Measurement =
+      rt.measurement.kind === 'compared'
+        ? { ...rt.measurement, rebuildDeploys: rebuild?.deployed }
+        : rt.measurement;
+    const refused =
+      m.kind === 'compared' &&
+      rebuild?.deployed === false &&
+      classify(m).category === 'TOOL_ERROR';
     return {
       ...classify(m),
       rebuildDeploys: rebuild?.deployed,
@@ -317,9 +324,12 @@ export async function roundTripRow(
       level: m.kind === 'compared' ? m.level : undefined,
       construct: m.kind === 'refused' ? m.construct : undefined,
       reason: m.kind === 'refused' ? m.reason : undefined,
-      step: m.kind === 'tool-error' ? m.step : undefined,
-      message:
-        m.kind === 'refused' || m.kind === 'tool-error' ? m.message : undefined,
+      step: refused ? 'deploy' : m.kind === 'tool-error' ? m.step : undefined,
+      message: refused
+        ? rebuild.error
+        : m.kind === 'refused' || m.kind === 'tool-error'
+          ? m.message
+          : undefined,
       importWarnings: rt.importWarnings,
       printWarnings: rt.printWarnings,
       inventory: rt.inventory,
@@ -333,8 +343,9 @@ export async function roundTripRow(
 }
 
 /**
- * Whether some step leaves only through conditioned flows and names no default,
- * so a run where no condition holds stops there. The rebuild routes those flows
+ * Whether some step leaves through two or more flows, all conditioned, and
+ * names no default, so a run where no condition holds stops there. A single
+ * conditioned flow gets no gateway. The rebuild routes the several flows
  * through an inserted inclusive gateway: the run stops at the same point and
  * rolls back the same way, but Operaton's error is ENGINE-02004 naming the
  * gateway instead of ENGINE-02006 naming the step.
@@ -345,7 +356,7 @@ export function failsAtInsertedGateway(ir: FlowContainer): boolean {
       if (isGateway(el)) return false;
       const out = c.sequenceFlows.filter((sf) => sf.sourceRef === el.id);
       return (
-        out.length > 0 &&
+        out.length >= 2 &&
         out.every((sf) => sf.conditionExpression !== undefined) &&
         !('defaultFlowId' in el && el.defaultFlowId !== undefined)
       );

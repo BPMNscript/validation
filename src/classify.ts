@@ -45,6 +45,8 @@ export type Measurement =
       level: ModelComparison;
       normalizations: string[][];
       warned: boolean;
+      /** Whether the engine accepted the rebuild; `undefined` when no engine ran. */
+      rebuildDeploys?: boolean;
     };
 
 export function classify(m: Measurement): {
@@ -67,6 +69,9 @@ export function classify(m: Measurement): {
       }
       if (m.level === 'restructured' || m.level === 'changed') {
         return { category: 'DIVERGENT', exceptions: [] };
+      }
+      if (m.rebuildDeploys === false) {
+        return { category: 'TOOL_ERROR', exceptions: [] };
       }
       const exceptions = Object.keys(TOLERANCES).filter((n) => used.has(n));
       return exceptions.length === 0
