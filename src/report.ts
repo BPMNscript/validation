@@ -19,7 +19,10 @@ export const NO_MATCH = `${tolerance('uncontrolled-flow')}, engine error at the 
 
 /**
  * Divergent rows split by whether every remaining difference is on an element
- * with a warning (see `unwarnedDifferences` in `roundtrip.ts`).
+ * with a warning (see `unwarnedDifferences` in `roundtrip.ts`). Rows without
+ * per-element data (generated programs) fall back to `warned`: a row with no
+ * warning at all has a difference without one. The three lines cover every
+ * divergent row exactly once.
  */
 export const WARNED_DIVERGENCE: [string, (r: Row) => boolean][] = [
   [
@@ -28,7 +31,18 @@ export const WARNED_DIVERGENCE: [string, (r: Row) => boolean][] = [
   ],
   [
     'DIVERGENT, some difference has no warning',
-    (r) => r.category === 'DIVERGENT' && Number(r.unwarnedDifferences) > 0,
+    (r) =>
+      r.category === 'DIVERGENT' &&
+      (r.unwarnedDifferences === undefined
+        ? r.warned === false
+        : Number(r.unwarnedDifferences) > 0),
+  ],
+  [
+    'DIVERGENT, warned, not matched to elements',
+    (r) =>
+      r.category === 'DIVERGENT' &&
+      r.unwarnedDifferences === undefined &&
+      r.warned !== false,
   ],
 ];
 

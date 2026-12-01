@@ -30,6 +30,7 @@ export type FuzzRow = {
     comparison?: 'same' | 'canonical' | 'restructured' | 'changed';
     normalizations?: string[][];
     printWarningCategories: string[];
+    importWarningCategories: string[];
     secondPassStable?: boolean;
   };
 };
@@ -86,6 +87,10 @@ export function toRow(ordering: Ordering, r: FuzzRow): Row {
     ...(o?.comparison && { level: o.comparison }),
     ...(o && o.symptom !== 'clean' && { symptom: o.symptom }),
     printWarnings: o?.printWarningCategories ?? [],
+    ...(o && {
+      warned:
+        o.printWarningCategories.length + o.importWarningCategories.length > 0,
+    }),
     ...(o?.secondPassStable !== undefined && {
       secondPassStable: o.secondPassStable,
     }),
