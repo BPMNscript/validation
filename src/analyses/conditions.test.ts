@@ -333,3 +333,50 @@ test('a two-process document is classified process by process, and a lost proces
     rows.map(([title, , expected]) => [title, expected]),
   );
 });
+
+test('a script condition is classified through its fence key, whether it changes, turns into an expression or is dropped', async () => {
+  const internals = await loadHelperInternals();
+  const process = (condition: string) =>
+    `<bpmn:process id="p" isExecutable="true">
+    <bpmn:startEvent id="s"/>
+    <bpmn:exclusiveGateway id="g"/>
+    <bpmn:endEvent id="e"/>
+    <bpmn:endEvent id="f"/>
+    <bpmn:sequenceFlow id="f0" sourceRef="s" targetRef="g"/>
+    <bpmn:sequenceFlow id="f1" sourceRef="g" targetRef="e">${condition}</bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="f2" sourceRef="g" targetRef="f"><bpmn:conditionExpression>\${not ok}</bpmn:conditionExpression></bpmn:sequenceFlow>
+  </bpmn:process>`;
+  const script = (code: string) =>
+    `<bpmn:conditionExpression xsi:type="bpmn:tFormalExpression" language="JavaScript">${code}</bpmn:conditionExpression>`;
+  const document = async (condition: string) =>
+    (
+      await xmlToIr(
+        `<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" id="d">${process(condition)}</bpmn:definitions>`,
+      )
+    ).processes;
+  const rows: [string, string, string, unknown][] = [
+    ['an unchanged script', script('x > 1'), script('x > 1'), []],
+    [
+      'a script that turns into an expression',
+      script('x > 1'),
+      '<bpmn:conditionExpression>${x > 1}</bpmn:conditionExpression>',
+      [UNCLASSIFIED],
+    ],
+    ['a script that is dropped', script('x > 1'), '', [UNCLASSIFIED]],
+  ];
+  const result = [];
+  for (const [title, a, b] of rows) {
+    const r = classifyDocument(
+      await document(a),
+      await document(b),
+      [],
+      [],
+      internals,
+    );
+    result.push([title, r.flows.map((f) => f.cause)]);
+  }
+  assert.deepEqual(
+    result,
+    rows.map(([title, , , causes]) => [title, causes]),
+  );
+});
