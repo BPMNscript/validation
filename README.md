@@ -57,6 +57,7 @@ The helper reports facts, and `src/classify.ts` turns them into exactly one cate
 
 The stages marked "Engine" deploy both the original and the rebuild to Operaton, then delete them again.
 An original the engine refuses is `INVALID_INPUT`, and whether the rebuild deploys is recorded beside the category.
+Operaton reads the file behind a script's `classpath://` or `deployment://` path only when the script first runs, so the original and the rebuild deploy without it.
 Any engine error other than a refusal of the document stops the stage.
 
 ## Pass rates

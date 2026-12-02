@@ -599,3 +599,45 @@ test(
     }
   },
 );
+
+// A script task and an execution listener that load their scripts from files.
+// The files are read when the script runs, so neither side needs them to deploy.
+const LOADED_SCRIPTS = executable(`
+  <bpmn:startEvent id="begin" />
+  <bpmn:sequenceFlow id="f1" sourceRef="begin" targetRef="run" />
+  <bpmn:scriptTask id="run" name="Run the script" scriptFormat="groovy" operaton:resource="deployment://scripts/run.groovy">
+    <bpmn:extensionElements>
+      <operaton:executionListener event="end">
+        <operaton:script scriptFormat="groovy" resource="classpath://scripts/after.groovy" />
+      </operaton:executionListener>
+    </bpmn:extensionElements>
+  </bpmn:scriptTask>
+  <bpmn:sequenceFlow id="f2" sourceRef="run" targetRef="done" />
+  <bpmn:endEvent id="done" />`);
+
+test('a model whose script task and listener load scripts from files round-trips equivalent and drops nothing Operaton reads', async () => {
+  const r = await roundTrip(LOADED_SCRIPTS, await mkdtemp(join(dir, 'doc-')));
+  assert.deepEqual(
+    [r.measurement.kind, r.engineReadDrops, r.importWarnings, r.printWarnings],
+    ['compared', 0, {}, 0],
+  );
+  const verdict = classify(r.measurement);
+  assert.deepEqual([verdict.category, verdict.exceptions], ['EQUIVALENT', []]);
+});
+
+test(
+  'the rebuild of a model with scripts loaded from files deploys on the engine image',
+  { skip: process.env.BPMNSCRIPT_ENGINE === undefined },
+  async () => {
+    const engine = await startEngine();
+    try {
+      const row = await roundTripRow(engine, LOADED_SCRIPTS, 'loaded-scripts');
+      assert.deepEqual(
+        [row.category, row.engineReadDrops, row.rebuildDeploys],
+        ['EQUIVALENT', 0, true],
+      );
+    } finally {
+      await engine.stop();
+    }
+  },
+);
