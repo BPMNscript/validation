@@ -556,3 +556,46 @@ test(
     }
   },
 );
+
+const SAGA = executable(`
+  <bpmn:startEvent id="begin" />
+  <bpmn:sequenceFlow id="f1" sourceRef="begin" targetRef="book" />
+  <bpmn:serviceTask id="book" name="Book" operaton:expression="\${true}" />
+  <bpmn:boundaryEvent id="undoBook" attachedToRef="book">
+    <bpmn:compensateEventDefinition id="undoBookDef" />
+  </bpmn:boundaryEvent>
+  <bpmn:serviceTask id="cancel" name="Cancel" isForCompensation="true" operaton:expression="\${true}" />
+  <bpmn:association id="assoc" associationDirection="One" sourceRef="undoBook" targetRef="cancel" />
+  <bpmn:sequenceFlow id="f2" sourceRef="book" targetRef="fail" />
+  <bpmn:intermediateThrowEvent id="fail">
+    <bpmn:compensateEventDefinition id="failDef" activityRef="book" />
+  </bpmn:intermediateThrowEvent>
+  <bpmn:sequenceFlow id="f3" sourceRef="fail" targetRef="done" />
+  <bpmn:endEvent id="done" />`);
+
+test('a saga with a compensation association round-trips equivalent and drops nothing Operaton reads', async () => {
+  const r = await roundTrip(SAGA, await mkdtemp(join(dir, 'doc-')));
+  assert.deepEqual(
+    [r.measurement.kind, r.engineReadDrops, r.importWarnings, r.printWarnings],
+    ['compared', 0, {}, 0],
+  );
+  const verdict = classify(r.measurement);
+  assert.deepEqual([verdict.category, verdict.exceptions], ['EQUIVALENT', []]);
+});
+
+test(
+  'the rebuild of a saga deploys on the engine image',
+  { skip: process.env.BPMNSCRIPT_ENGINE === undefined },
+  async () => {
+    const engine = await startEngine();
+    try {
+      const row = await roundTripRow(engine, SAGA, 'saga');
+      assert.deepEqual(
+        [row.category, row.engineReadDrops, row.rebuildDeploys],
+        ['EQUIVALENT', 0, true],
+      );
+    } finally {
+      await engine.stop();
+    }
+  },
+);
