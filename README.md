@@ -135,6 +135,8 @@ npm run analysis -- conditions --out <dir>
 - `src/frame.ts`: the corpus frame by DOI and checksum.
 
 The engine runs with `enforceHistoryTimeToLive` and the job executor switched off, so a model without a history time to live still deploys and no timer fires during a check.
+The image registers Operaton's Connect plug-in, so a step bound by a connector deploys.
+No connector implementation is installed, which a check that only deploys does not need.
 
 ## Results
 

@@ -12,6 +12,7 @@ import {
 } from '../.tool/bpmnscript/packages/transform/out/index.js';
 import { compareModels } from '../.tool/bpmnscript/tests/helpers/model-equivalence.ts';
 import { classify } from './classify.ts';
+import { startEngine } from './engine.ts';
 import {
   differenceKinds,
   failsAtInsertedGateway,
@@ -428,3 +429,59 @@ test('an equivalent round trip whose rebuild the engine refuses is a tool error 
     server.close();
   }
 });
+
+// An HTTP connector with a headers map and a script response: the request
+// parameters never become process variables, the response parameter does.
+const CONNECTOR = executable(`
+  <bpmn:startEvent id="begin" />
+  <bpmn:sequenceFlow id="f1" sourceRef="begin" targetRef="call" />
+  <bpmn:serviceTask id="call" name="Call the service">
+    <bpmn:extensionElements>
+      <operaton:connector>
+        <operaton:connectorId>http-connector</operaton:connectorId>
+        <operaton:inputOutput>
+          <operaton:inputParameter name="url">http://localhost/api</operaton:inputParameter>
+          <operaton:inputParameter name="method">POST</operaton:inputParameter>
+          <operaton:inputParameter name="headers">
+            <operaton:map>
+              <operaton:entry key="Accept">application/json</operaton:entry>
+            </operaton:map>
+          </operaton:inputParameter>
+          <operaton:outputParameter name="status">\${statusCode}</operaton:outputParameter>
+          <operaton:outputParameter name="body">
+            <operaton:script scriptFormat="groovy">S(response).prop("id").value()</operaton:script>
+          </operaton:outputParameter>
+        </operaton:inputOutput>
+      </operaton:connector>
+    </bpmn:extensionElements>
+  </bpmn:serviceTask>
+  <bpmn:sequenceFlow id="f2" sourceRef="call" targetRef="done" />
+  <bpmn:endEvent id="done" />`);
+
+test('a connector-bound model round-trips equivalent and drops nothing Operaton reads', async () => {
+  const r = await roundTrip(CONNECTOR, await mkdtemp(join(dir, 'doc-')));
+  assert.deepEqual(
+    [r.measurement.kind, r.engineReadDrops, r.importWarnings, r.printWarnings],
+    ['compared', 0, {}, 0],
+  );
+  const verdict = classify(r.measurement);
+  assert.deepEqual([verdict.category, verdict.exceptions], ['EQUIVALENT', []]);
+});
+
+// Needs Docker: BPMNSCRIPT_ENGINE=1 npm test
+test(
+  'the rebuild of a connector-bound model deploys on the engine image',
+  { skip: process.env.BPMNSCRIPT_ENGINE === undefined },
+  async () => {
+    const engine = await startEngine();
+    try {
+      const row = await roundTripRow(engine, CONNECTOR, 'connector');
+      assert.deepEqual(
+        [row.category, row.engineReadDrops, row.rebuildDeploys],
+        ['EQUIVALENT', 0, true],
+      );
+    } finally {
+      await engine.stop();
+    }
+  },
+);
