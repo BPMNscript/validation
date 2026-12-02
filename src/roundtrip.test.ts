@@ -138,7 +138,8 @@ const rows: [string, string, Seen][] = [
       measurement: {
         kind: 'compared',
         level: 'same',
-        normalizations: [['synthesized-ids']],
+        normalizations: [['synthesized-ids'], ['derived-name']],
+        engineReadDrops: 0,
       },
       rebuilt: true,
       printWarnings: 0,
@@ -164,7 +165,9 @@ const rows: [string, string, Seen][] = [
           ['synthesized-ids'],
           ['gateway-names'],
           ['element-order'],
+          ['derived-name'],
         ],
+        engineReadDrops: 0,
       },
       rebuilt: true,
       printWarnings: 1,
@@ -189,7 +192,9 @@ const rows: [string, string, Seen][] = [
           ['synthesized-ids'],
           ['element-order'],
           ['uncontrolled-flow'],
+          ['derived-name'],
         ],
+        engineReadDrops: 0,
       },
       rebuilt: true,
       printWarnings: 0,
@@ -211,7 +216,12 @@ const rows: [string, string, Seen][] = [
       measurement: {
         kind: 'compared',
         level: 'same',
-        normalizations: [['synthesized-ids'], ['uncontrolled-flow']],
+        normalizations: [
+          ['synthesized-ids'],
+          ['uncontrolled-flow'],
+          ['derived-name'],
+        ],
+        engineReadDrops: 0,
       },
       rebuilt: true,
       printWarnings: 0,
@@ -237,8 +247,7 @@ const rows: [string, string, Seen][] = [
           "UnsupportedServiceTaskFormError: service task '...' uses an unsupported execution form: no execution discriminator",
         message: [
           "service task 't1' uses an unsupported execution form: no execution discriminator",
-          'note: the supported forms are a Java class, an expression, a delegate expression, an external task topic, a built-in mail or shell task with its fields, a decision reference on a business rule task, or a connector',
-          "note: their attributes are 'operaton:class' (or the deprecated 'camunda:class' alias), 'operaton:expression', 'operaton:delegateExpression', 'operaton:type=\"external\"' with 'operaton:topic', 'operaton:type=\"mail\"' or 'operaton:type=\"shell\"' with their 'operaton:field' children, 'operaton:decisionRef', and 'operaton:connector' with its 'operaton:connectorId'",
+          "help: the supported forms are a Java class ('operaton:class', or its deprecated alias 'camunda:class'), an expression ('operaton:expression'), a delegate expression ('operaton:delegateExpression'), an external task topic ('operaton:type=\"external\"' with 'operaton:topic'), a built-in mail or shell task with its fields ('operaton:type=\"mail\"' or 'operaton:type=\"shell\"' with their 'operaton:field' children), a decision reference on a business rule task ('operaton:decisionRef'), or a connector ('operaton:connector' with its 'operaton:connectorId')",
         ].join('\n'),
       },
       rebuilt: false,
@@ -258,7 +267,7 @@ for (const [title, xml, expected] of rows) {
   });
 }
 
-test('a model that drops a setting Operaton reads is equivalent but counts the drop', async () => {
+test('a round trip that compares equivalent but dropped what Operaton reads is divergent, on the warned line with its drop kind', async () => {
   const listener = executable(`
   <bpmn:startEvent id="begin" />
   <bpmn:sequenceFlow id="f1" sourceRef="begin" targetRef="done">
@@ -274,12 +283,18 @@ test('a model that drops a setting Operaton reads is equivalent but counts the d
   const seen = await Promise.all(
     [listener, control].map(async (xml) => {
       const r = await roundTrip(xml, await mkdtemp(join(dir, 'doc-')));
-      return [r.engineReadDrops, classify(r.measurement).category];
+      return [
+        r.measurement.kind === 'compared' && r.measurement.level,
+        r.engineReadDrops,
+        classify(r.measurement).category,
+        r.differenceKinds,
+        r.unwarnedDifferences,
+      ];
     }),
   );
   assert.deepEqual(seen, [
-    [1, 'EQUIVALENT'],
-    [0, 'EQUIVALENT'],
+    ['same', 1, 'DIVERGENT', ['dropped what Operaton reads'], 0],
+    ['same', 0, 'EQUIVALENT_BY_EXCEPTION', undefined, undefined],
   ]);
 });
 
@@ -508,7 +523,7 @@ const deployCases: [
     { definitions: 1 },
     { deployed: true, definitions: 1 },
     {
-      category: 'EQUIVALENT',
+      category: 'EQUIVALENT_BY_EXCEPTION',
       step: undefined,
       message: undefined,
       rebuildDeploys: true,
@@ -526,7 +541,7 @@ const deployCases: [
       error: 'deployed no process definition',
     },
     {
-      category: 'EQUIVALENT',
+      category: 'EQUIVALENT_BY_EXCEPTION',
       step: undefined,
       message: undefined,
       rebuildDeploys: true,
@@ -670,7 +685,7 @@ test('every engine model round-trips equivalent with no warning and nothing drop
     ENGINE_MODELS.map(([title]) => [
       title,
       'compared',
-      { category: 'EQUIVALENT', exceptions: [] },
+      { category: 'EQUIVALENT_BY_EXCEPTION', exceptions: ['derived-name'] },
       0,
       {},
       0,
@@ -700,7 +715,14 @@ test(
       }
       assert.deepEqual(
         seen,
-        ENGINE_MODELS.map(([title]) => [title, 'EQUIVALENT', 0, true, 1, 1]),
+        ENGINE_MODELS.map(([title]) => [
+          title,
+          'EQUIVALENT_BY_EXCEPTION',
+          0,
+          true,
+          1,
+          1,
+        ]),
       );
     } finally {
       await engine.stop();

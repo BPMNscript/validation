@@ -41,6 +41,13 @@ export type FuzzRow = {
 function measure(r: FuzzRow): Measurement {
   const o = r.outcome;
   if (!o) return { kind: 'invalid-input', reason: 'generated program invalid' };
+  // A compared row always reached its first import, so a missing count is a
+  // fuzz-suite defect, not a row without drops.
+  const drops = (): number => {
+    if (o.engineReadDrops === undefined)
+      throw new Error(`${o.cls} seed ${r.seed} carries no engine-read drops`);
+    return o.engineReadDrops;
+  };
   switch (o.cls) {
     case 'crash':
     case 'timeout':
@@ -53,6 +60,7 @@ function measure(r: FuzzRow): Measurement {
         kind: 'compared',
         level: 'changed',
         normalizations: [],
+        engineReadDrops: drops(),
       };
     case 'clean':
       if (!o.comparison)
@@ -61,6 +69,7 @@ function measure(r: FuzzRow): Measurement {
         kind: 'compared',
         level: o.comparison,
         normalizations: o.normalizations ?? [],
+        engineReadDrops: drops(),
       };
     default:
       throw new Error(`unknown fuzz class ${o.cls} (seed ${r.seed})`);

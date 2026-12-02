@@ -47,24 +47,14 @@ export const WARNED_DIVERGENCE: [string, (r: Row) => boolean][] = [
 ].map((line) => [line, (r: Row) => divergenceLine(r) === line]);
 
 /**
- * The two rates a report states over the rows outside `INVALID_INPUT`. A pass is an
- * equivalent row; a strict pass also lost nothing Operaton reads, meaning its
- * `engineReadDrops` is 0 (a row that never reached an import has none and
- * is no pass).
+ * The rate a report states over the rows outside `INVALID_INPUT`. A pass is an
+ * equivalent row, and an equivalent row has dropped nothing Operaton reads,
+ * since `classify` makes such a drop DIVERGENT.
  */
-export const PASS_RATES: [string, (r: Row) => boolean][] = [
-  [
-    'pass: equivalent',
-    (r) =>
-      r.category === 'EQUIVALENT' || r.category === 'EQUIVALENT_BY_EXCEPTION',
-  ],
-  [
-    'strict pass: nothing dropped that Operaton reads',
-    (r) =>
-      (r.category === 'EQUIVALENT' ||
-        r.category === 'EQUIVALENT_BY_EXCEPTION') &&
-      r.engineReadDrops === 0,
-  ],
+export const PASS_RATE: [string, (r: Row) => boolean] = [
+  'pass: equivalent, nothing dropped that Operaton reads',
+  (r) =>
+    r.category === 'EQUIVALENT' || r.category === 'EQUIVALENT_BY_EXCEPTION',
 ];
 
 export const pct = (n: number, total: number): string =>
@@ -88,7 +78,7 @@ const table = (head: string, lines: [string, number | string][]): string =>
 
 /**
  * The tables every stage report starts with: rows per category, the pass
- * rates, rows per real exception and the divergence split, each printed even
+ * rate, rows per real exception and the divergence split, each printed even
  * at zero so two reports line up.
  */
 export function sharedTables(rows: readonly Row[]): string {
@@ -101,13 +91,10 @@ export function sharedTables(rows: readonly Row[]): string {
     ['Total', rows.length],
   ]);
   const measured = rows.filter((r) => r.category !== 'INVALID_INPUT');
-  const rates = table(
-    'Pass rate',
-    PASS_RATES.map(([label, p]): [string, string] => [
-      label,
-      share(measured.filter(p).length, measured.length),
-    ]),
-  );
+  const [label, passes] = PASS_RATE;
+  const rate = table('Pass rate', [
+    [label, share(measured.filter(passes).length, measured.length)],
+  ]);
   const exceptions = table(
     'Exception',
     Object.keys(TOLERANCES)
@@ -122,7 +109,7 @@ export function sharedTables(rows: readonly Row[]): string {
     'Divergence',
     WARNED_DIVERGENCE.map(([label, p]): [string, number] => [label, count(p)]),
   );
-  return `${categories}\n${rates}\n${exceptions}\n${warned}`;
+  return `${categories}\n${rate}\n${exceptions}\n${warned}`;
 }
 
 /**

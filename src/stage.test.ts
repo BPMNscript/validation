@@ -6,21 +6,23 @@ import { sharedTables, type Row } from './report.ts';
 import { DEFAULT_SEEDS, toRow, type FuzzRow } from './stages/generated.ts';
 import { toleranceDrift } from './stage.ts';
 
-test('the shared report tables count every category and name each exception with its numeral', () => {
+test('the shared report tables count every category, state one pass rate by category alone and name each exception with its numeral', () => {
   const rows: Row[] = [
-    { key: 'a', category: 'EQUIVALENT', exceptions: [], engineReadDrops: 0 },
+    { key: 'a', category: 'EQUIVALENT', exceptions: [] },
     {
       key: 'b',
       category: 'EQUIVALENT_BY_EXCEPTION',
       exceptions: ['gateway-names', 'pass-through-gateways'],
-      engineReadDrops: 2,
     },
     {
       key: 'c',
       category: 'EQUIVALENT_BY_EXCEPTION',
-      exceptions: ['pass-through-gateways', 'uncontrolled-flow'],
+      exceptions: [
+        'pass-through-gateways',
+        'uncontrolled-flow',
+        'derived-name',
+      ],
       noMatchAtGateway: true,
-      engineReadDrops: 0,
     },
     { key: 'k', category: 'EQUIVALENT', exceptions: [] },
     { key: 'd', category: 'OUT_OF_SCOPE', exceptions: [] },
@@ -45,8 +47,7 @@ test('the shared report tables count every category and name each exception with
       '',
       '| Pass rate | Count |',
       '| --- | ---: |',
-      '| pass: equivalent | 4 (44.4%) |',
-      '| strict pass: nothing dropped that Operaton reads | 2 (22.2%) |',
+      '| pass: equivalent, nothing dropped that Operaton reads | 4 (44.4%) |',
       '',
       '| Exception | Count |',
       '| --- | ---: |',
@@ -59,6 +60,7 @@ test('the shared report tables count every category and name each exception with
       '| (ix) unconditioned-last-route | 0 |',
       '| (x) nested-forks | 0 |',
       '| (xi) dangling-error-reference | 0 |',
+      '| (xii) derived-name | 1 |',
       '| (viii) uncontrolled-flow, engine error at the inserted gateway | 1 |',
       '',
       '| Divergence | Count |',
@@ -82,13 +84,14 @@ const fuzzRow = (
   printWarningCategories: string[],
   importWarningCategories: string[],
   engineReadDrops?: number,
+  cls = 'clean',
 ): FuzzRow => ({
   seed: 1,
   valid: true,
   outcome: {
-    cls: 'clean',
-    symptom: 'clean',
-    comparison: 'same',
+    cls,
+    symptom: cls,
+    comparison: cls === 'clean' ? 'same' : 'changed',
     printWarningCategories,
     importWarningCategories,
     engineReadDrops,
@@ -97,37 +100,61 @@ const fuzzRow = (
 
 const toRowCases: [string, FuzzRow, Record<string, unknown>][] = [
   [
-    'no warning and no drop',
+    'no warning and no drop is equivalent',
     fuzzRow([], [], 0),
-    { warned: false, engineReadDrops: 0 },
-  ],
-  [
-    'a print warning counts as warned',
-    fuzzRow(['rewritten'], [], 3),
-    { warned: true, engineReadDrops: 3 },
+    { category: 'EQUIVALENT', warned: false, engineReadDrops: 0 },
   ],
   [
     'an import warning counts as warned',
-    fuzzRow([], ['extensionAttribute']),
-    { warned: true, engineReadDrops: undefined },
+    fuzzRow([], ['extensionAttribute'], 0),
+    { category: 'EQUIVALENT', warned: true, engineReadDrops: 0 },
+  ],
+  [
+    'a clean comparison whose import dropped what Operaton reads is divergent',
+    fuzzRow(['rewritten'], ['extensionAttribute'], 3),
+    { category: 'DIVERGENT', warned: true, engineReadDrops: 3 },
   ],
   [
     'an invalid program records neither',
     { seed: 2, valid: false },
-    { warned: undefined, engineReadDrops: undefined },
+    {
+      category: 'INVALID_INPUT',
+      warned: undefined,
+      engineReadDrops: undefined,
+    },
   ],
 ];
 
-test('a generated row records whether its print or import warned and the engine-read drops of a successful first import', () => {
+test('a generated row is divergent when its import dropped what Operaton reads, and records whether it warned', () => {
   assert.deepEqual(
     toRowCases.map(([title, r]) => {
       const row = toRow('document', r);
       return [
         title,
-        { warned: row.warned, engineReadDrops: row.engineReadDrops },
+        {
+          category: row.category,
+          warned: row.warned,
+          engineReadDrops: row.engineReadDrops,
+        },
       ];
     }),
     toRowCases.map(([title, , expected]) => [title, expected]),
+  );
+});
+
+test('a compared generated row without engine-read drops stops the stage', () => {
+  assert.deepEqual(
+    ['clean', 'silent-change'].map((cls) => {
+      try {
+        return toRow('document', fuzzRow([], [], undefined, cls));
+      } catch (err) {
+        return (err as Error).message;
+      }
+    }),
+    [
+      'clean seed 1 carries no engine-read drops',
+      'silent-change seed 1 carries no engine-read drops',
+    ],
   );
 });
 

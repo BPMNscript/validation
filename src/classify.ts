@@ -12,7 +12,18 @@ export const CATEGORIES = [
 export type Category = (typeof CATEGORIES)[number];
 
 type Numeral =
-  'i' | 'ii' | 'iii' | 'iv' | 'v' | 'vi' | 'vii' | 'viii' | 'ix' | 'x' | 'xi';
+  | 'i'
+  | 'ii'
+  | 'iii'
+  | 'iv'
+  | 'v'
+  | 'vi'
+  | 'vii'
+  | 'viii'
+  | 'ix'
+  | 'x'
+  | 'xi'
+  | 'xii';
 
 /**
  * Normalization name -> tolerance numeral, in the order of the pinned helper's
@@ -35,6 +46,7 @@ export const TOLERANCES: Record<
   'unconditioned-last-route': { numeral: 'ix', exception: true },
   'nested-forks': { numeral: 'x', exception: true },
   'dangling-error-reference': { numeral: 'xi', exception: true },
+  'derived-name': { numeral: 'xii', exception: true },
 };
 
 export type Measurement =
@@ -45,10 +57,19 @@ export type Measurement =
       kind: 'compared';
       level: ModelComparison;
       normalizations: string[][];
+      /** Import warnings of the original that report a drop of content Operaton reads. */
+      engineReadDrops: number;
       /** Whether the engine accepted the rebuild; `undefined` when no engine ran. */
       rebuildDeploys?: boolean;
     };
 
+/**
+ * The category of one measurement. A compared pair is DIVERGENT when the
+ * comparison found it changed or restructured, and also when it compares
+ * equivalent but its import dropped something Operaton reads, since the
+ * rebuild then runs differently. Only an otherwise equivalent pair whose
+ * rebuild the engine refuses is a TOOL_ERROR.
+ */
 export function classify(m: Measurement): {
   category: Category;
   exceptions: string[];
@@ -67,7 +88,11 @@ export function classify(m: Measurement): {
           throw new Error(`Unknown normalization: ${name}`);
         if (TOLERANCES[name].exception) used.add(name);
       }
-      if (m.level === 'restructured' || m.level === 'changed') {
+      if (
+        m.level === 'restructured' ||
+        m.level === 'changed' ||
+        m.engineReadDrops > 0
+      ) {
         return { category: 'DIVERGENT', exceptions: [] };
       }
       if (m.rebuildDeploys === false) {

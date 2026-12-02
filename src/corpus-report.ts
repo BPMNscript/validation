@@ -1,7 +1,7 @@
 import { CATEGORIES, TOLERANCES, type Category } from './classify.ts';
 import {
   NO_MATCH,
-  PASS_RATES,
+  PASS_RATE,
   share,
   tolerance,
   WARNED_DIVERGENCE,
@@ -67,8 +67,8 @@ export function structuralUnits(rows: readonly CorpusRow[]) {
 }
 
 /**
- * The counting core: the deployable population and its categories, exceptions
- * and size bands at three levels. Raw weights each content by its frame
+ * The counting core: the deployable population and its categories, passes,
+ * exceptions and size bands at three levels. Raw weights each content by its frame
  * copies, SHA-1 counts contents, structural counts the units of
  * {@link structuralUnits}. `INVALID_INPUT` rows are outside the population and
  * every denominator.
@@ -96,6 +96,7 @@ export function levels(all: readonly CorpusRow[]) {
       EXCEPTIONS.map((n) => [n, at((r) => r.exceptions.includes(n))]),
     ),
     noMatchAtGateway: at((r) => r.noMatchAtGateway === true),
+    passes: at(PASS_RATE[1]),
     bands: Object.fromEntries(
       BANDS.map((b) => [
         b,
@@ -264,9 +265,13 @@ export function render(all: Row[], inputs: Record<string, unknown>): string {
         ['Total', l.population.raw, l.population.sha1, l.population.structural],
       ],
     ),
-    // A structural group can mix warnings, which its key does not cover, so
-    // the pass rates and the divergence split stop at SHA-1.
-    table(['Pass rate', 'Raw', 'SHA-1'], PASS_RATES.map(atRawAndSha1)),
+    // The pass rate depends on the category alone, which every member of a
+    // structural unit shares. A unit can mix warnings, which its key does not
+    // cover, so the divergence split stops at SHA-1.
+    table(
+      ['Pass rate', 'Raw', 'SHA-1', 'Structural'],
+      [[PASS_RATE[0], ...triple(l.passes)]],
+    ),
     table(
       ['Exception', 'Raw', 'SHA-1', 'Structural'],
       [

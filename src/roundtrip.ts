@@ -30,15 +30,25 @@ export type Inventory = {
   labels: { original: number; preserved: number };
 };
 
+/** The divergence kind of a pair whose import dropped what Operaton reads. */
+export const ENGINE_READ_DROP = 'dropped what Operaton reads';
+
 export type RoundTripResult = {
   measurement: Measurement;
   rebuilt?: string;
   inventory?: Inventory;
-  /** Set only when the comparison left differences; see {@link differenceKinds}. */
+  /**
+   * Set only when the comparison left differences or the import dropped what
+   * Operaton reads; see {@link differenceKinds} and {@link ENGINE_READ_DROP}.
+   */
   differenceKinds?: string[];
   /** Set when {@link failsAtInsertedGateway} holds for a pair tolerated by `uncontrolled-flow`. */
   noMatchAtGateway?: true;
-  /** Set when the comparison left differences; see {@link unwarnedDifferences}. */
+  /**
+   * Set whenever a compared pair is divergent; see {@link unwarnedDifferences}.
+   * A drop of what Operaton reads always has its warning, so a pair divergent
+   * only by its drops has 0.
+   */
   unwarnedDifferences?: number;
   printWarnings: number;
   importWarnings: Record<string, number>;
@@ -271,11 +281,10 @@ export async function roundTrip(
 
   try {
     const report = compareDocuments(original.processes, reimported);
-    const kinds = differenceKinds(
-      report.differences,
-      original.processes,
-      reimported,
-    );
+    const kinds = [
+      ...differenceKinds(report.differences, original.processes, reimported),
+      ...(engineReadDrops > 0 ? [ENGINE_READ_DROP] : []),
+    ].sort();
     const noMatchAtGateway =
       report.normalizations.some((n) =>
         n.names.includes('uncontrolled-flow'),
@@ -288,6 +297,7 @@ export async function roundTrip(
         kind: 'compared',
         level: report.level,
         normalizations: report.normalizations.map((n) => n.names),
+        engineReadDrops,
       },
       {
         rebuilt,
@@ -298,7 +308,7 @@ export async function roundTrip(
           rebuilt,
         ),
         ...(kinds.length > 0 ? { differenceKinds: kinds } : {}),
-        ...(report.differences.length > 0
+        ...(report.differences.length > 0 || engineReadDrops > 0
           ? {
               unwarnedDifferences: unwarnedDifferences(
                 report.differences,

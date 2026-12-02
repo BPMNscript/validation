@@ -50,7 +50,7 @@ The helper reports facts, and `src/classify.ts` turns them into exactly one cate
 
 - `EQUIVALENT`: the models match, at most after bookkeeping such as minted ids or element order.
 - `EQUIVALENT_BY_EXCEPTION`: they match after one or more of the tolerances below, and the row names which.
-- `DIVERGENT`: the models still differ after every tolerance.
+- `DIVERGENT`: the models still differ after every tolerance, or they match but the import dropped something Operaton reads (see Pass rate).
 - `OUT_OF_SCOPE`: BPMNscript refused the model and named the construct it can't express.
 - `TOOL_ERROR`: the CLI crashed, timed out, or wrote something it couldn't read back, or the models match but the rebuild does not deploy (step `deploy`).
 - `INVALID_INPUT`: the input isn't part of the population, for example an original Operaton refuses to deploy.
@@ -62,25 +62,20 @@ The `miwg` stage records the original's deployment without making it a gate, bec
 Operaton reads the file behind a script's `classpath://` or `deployment://` path only when the script first runs, so the original and the rebuild deploy without it.
 Any engine error other than a refusal of the document stops the stage.
 
-## Pass rates
+## Pass rate
 
-Every round-trip report states two rates over the rows outside `INVALID_INPUT`:
+Every round-trip report states one rate over the rows outside `INVALID_INPUT`: the share of rows that are `EQUIVALENT` or `EQUIVALENT_BY_EXCEPTION`.
+A row in either category also dropped nothing Operaton reads.
+The importer marks each warning that reports a drop of content the engine reads when it deploys or runs the original, and `engineReadDrops` counts them per row.
+Content the engine reads is what Operaton's `BpmnParse` reads on deployment or its runtime reads when the process runs.
+The importer leaves dropped labels and documentation unmarked, and marks a dropped `operaton:properties` block only on a step bound with `operaton:type="external"`, the one place `BpmnParse` reads it.
+The count covers exactly the drops the importer marks this way.
 
-- The pass rate is the share of rows that are `EQUIVALENT` or `EQUIVALENT_BY_EXCEPTION`.
-- The strict pass rate is the share of rows that pass and also lost nothing Operaton reads, over the same rows.
-  The importer marks each warning that reports a drop of content the engine reads when it deploys or runs the original, and `engineReadDrops` counts them per row.
-  Content the engine reads is what Operaton's `BpmnParse` reads on deployment or its runtime reads when the process runs.
-  The importer leaves dropped labels and documentation unmarked, and marks a dropped `operaton:properties` block only on a step bound with `operaton:type="external"`, the one place `BpmnParse` reads it.
-  The strict count covers exactly the drops the importer marks this way.
-  A strict pass is a pass with `engineReadDrops` 0.
-  A row that never reached a successful import has no count and is no pass.
-
-Both rates include tolerance (vi): the rebuild sets `historyTimeToLive` to `P30D` on a process that sets none.
+The rate includes tolerance (vi): the rebuild sets `historyTimeToLive` to `P30D` on a process that sets none.
 The engine runs with `enforceHistoryTimeToLive` off (see Pins), so it deploys the original either way.
 
-The corpus report gives both rates for every frame copy and for every distinct file.
+The corpus report gives the rate for every frame copy, every distinct file and every structural group.
 The rate over distinct files (SHA-1) is the headline figure, since the rate over copies (raw) counts a file once for every repository that copied it.
-It gives no structural rate, because the files of a structural group can differ in their warnings.
 
 ## Tolerances
 
@@ -97,6 +92,7 @@ It gives no structural rate, because the files of a structural group can differ 
 | (ix)   | unconditioned last route     | the last route of an exclusive split marked as the default                                                            |
 | (x)    | nested forks                 | one flat parallel fork instead of two nested ones                                                                     |
 | (xi)   | dangling error reference     | a declared `bpmn:error` without a message whose code equals an `errorRef` that resolved to no root                    |
+| (xii)  | derived name                 | the name the compiler derives from the id on a process or activity the original leaves unnamed                        |
 
 Bookkeeping never makes a row an exception.
 A `DIVERGENT` row falls on exactly one of three lines of the report: every remaining difference is on an element with a warning, some difference is on an element without one, or the row carries a warning that is not matched to elements (a generated program records only whether its import or print warned).
@@ -159,6 +155,7 @@ Each stage writes three files:
   Every row whose import succeeded records `engineReadDrops`.
   A round-tripped row of an engine stage records how many process definitions the original deployed in `originalDefinitions`, and how many the rebuild deployed in `rebuildDefinitions` when there is one.
   A `DIVERGENT` row lists what differs in `differenceKinds`, and in `unwarnedDifferences` how many of those differences are on an element without a warning (see `unwarnedDifferences` in `src/roundtrip.ts`).
+  A row whose import dropped something Operaton reads lists `dropped what Operaton reads` among its kinds, and that drop always has its warning.
 - `run.json`: the pins, the engine settings, and the commit of this repository.
 - `report.md`: the tables.
 

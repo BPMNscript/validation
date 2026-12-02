@@ -6,10 +6,12 @@ const compared = (
   level: 'same' | 'canonical' | 'restructured' | 'changed',
   normalizations: string[][],
   rebuildDeploys?: boolean,
+  engineReadDrops = 0,
 ): Measurement => ({
   kind: 'compared',
   level,
   normalizations,
+  engineReadDrops,
   rebuildDeploys,
 });
 
@@ -58,6 +60,30 @@ const rows: [string, Measurement, Category, string[]][] = [
     compared('canonical', [['dangling-error-reference']]),
     'EQUIVALENT_BY_EXCEPTION',
     ['dangling-error-reference'],
+  ],
+  [
+    'a name the export derives from the id is the named exception (xii)',
+    compared('canonical', [['derived-name']]),
+    'EQUIVALENT_BY_EXCEPTION',
+    ['derived-name'],
+  ],
+  [
+    'an equal pair whose import dropped what Operaton reads is divergent',
+    compared('same', [], undefined, 2),
+    'DIVERGENT',
+    [],
+  ],
+  [
+    'an exception pair whose import dropped what Operaton reads is divergent without exceptions',
+    compared('canonical', [['gateway-names']], undefined, 1),
+    'DIVERGENT',
+    [],
+  ],
+  [
+    'a dropping pair whose rebuild the engine refuses stays divergent',
+    compared('same', [], false, 1),
+    'DIVERGENT',
+    [],
   ],
   [
     'a restructured pair stays divergent even with exceptions',
