@@ -269,15 +269,15 @@ for (const [title, xml, expected] of rows) {
 test('a round trip that compares equivalent but dropped what Operaton reads is divergent, on the warned line with its drop kind', async () => {
   const listener = executable(`
   <bpmn:startEvent id="begin" />
-  <bpmn:sequenceFlow id="f1" sourceRef="begin" targetRef="done">
-    <bpmn:extensionElements>
-      <operaton:executionListener expression="\${log}" />
-    </bpmn:extensionElements>
-  </bpmn:sequenceFlow>
+  <bpmn:sequenceFlow id="f1" sourceRef="begin" targetRef="work" />
+  <bpmn:userTask id="work" operaton:formHandlerClass="com.acme.FormHandler" />
+  <bpmn:sequenceFlow id="f2" sourceRef="work" targetRef="done" />
   <bpmn:endEvent id="done" />`);
   const control = executable(`
   <bpmn:startEvent id="begin" />
-  <bpmn:sequenceFlow id="f1" sourceRef="begin" targetRef="done" />
+  <bpmn:sequenceFlow id="f1" sourceRef="begin" targetRef="work" />
+  <bpmn:userTask id="work" />
+  <bpmn:sequenceFlow id="f2" sourceRef="work" targetRef="done" />
   <bpmn:endEvent id="done" />`);
   const seen = await Promise.all(
     [listener, control].map(async (xml) => {
