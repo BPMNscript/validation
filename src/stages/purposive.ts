@@ -197,7 +197,7 @@ export function render(rows: Row[]): string {
       '| --- | --- | --- | --- | --- | --- |',
       ...mine.map(
         (r) =>
-          `| ${name(r)} | ${yesNo(r.deploysAsWritten)} | ${r.category} | ${r.exceptions.map(tolerance).join(', ') || '-'} | ${yesNo(r.rebuildDeploys)} | ${r.construct ?? r.step ?? '-'} |`,
+          `| ${name(r)} | ${yesNo(r.deploysAsWritten)} | ${r.category} | ${r.exceptions.map(tolerance).join(', ') || '-'} | ${yesNo(r.rebuildDeploys)} | ${r.construct ?? r.shape ?? r.step ?? '-'} |`,
       ),
       '',
       '',

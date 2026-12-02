@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
+import { ALWAYS_FAILING_SHAPES } from '../.tool/bpmnscript/packages/transform/out/index.js';
 import { NORMALIZATIONS } from '../.tool/bpmnscript/tests/helpers/model-equivalence.ts';
 import { sharedTables, type Row } from './report.ts';
 import { DEFAULT_SEEDS, toRow, type FuzzRow } from './stages/generated.ts';
@@ -31,6 +32,25 @@ test('the shared report tables count every category, state one pass rate by cate
     { key: 'g', category: 'DIVERGENT', exceptions: [], warned: false },
     { key: 'h', category: 'DIVERGENT', exceptions: [], warned: true },
     { key: 'j', category: 'INVALID_INPUT', exceptions: [] },
+    {
+      key: 'l',
+      category: 'ALWAYS_FAILS',
+      exceptions: [],
+      shape: 'task-date-unreadable',
+      elementId: 'review',
+    },
+    {
+      key: 'm',
+      category: 'ALWAYS_FAILS',
+      exceptions: [],
+      shape: 'task-date-unreadable',
+      elementId: 'other',
+    },
+    {
+      key: 'n',
+      category: 'EQUIVALENT_BY_EXCEPTION',
+      exceptions: ['unreachable'],
+    },
   ];
   assert.equal(
     sharedTables(rows),
@@ -38,16 +58,17 @@ test('the shared report tables count every category, state one pass rate by cate
       '| Category | Count |',
       '| --- | ---: |',
       '| EQUIVALENT | 2 |',
-      '| EQUIVALENT_BY_EXCEPTION | 2 |',
+      '| EQUIVALENT_BY_EXCEPTION | 3 |',
       '| DIVERGENT | 4 |',
       '| OUT_OF_SCOPE | 1 |',
       '| TOOL_ERROR | 0 |',
       '| INVALID_INPUT | 1 |',
-      '| Total | 10 |',
+      '| ALWAYS_FAILS | 2 |',
+      '| Total | 13 |',
       '',
       '| Pass rate | Count |',
       '| --- | ---: |',
-      '| pass: equivalent, nothing dropped that Operaton reads | 4 (44.4%) |',
+      '| pass: equivalent, nothing dropped that Operaton reads | 5 (50.0%) |',
       '',
       '| Exception | Count |',
       '| --- | ---: |',
@@ -57,6 +78,7 @@ test('the shared report tables count every category, state one pass rate by cate
       '| (vii) uncontrolled-flow | 1 |',
       '| (ix) nested-forks | 0 |',
       '| (xi) derived-name | 1 |',
+      '| (xii) unreachable | 1 |',
       '| (vii) uncontrolled-flow, engine error at the inserted gateway | 1 |',
       '',
       '| Divergence | Count |',
@@ -64,6 +86,14 @@ test('the shared report tables count every category, state one pass rate by cate
       '| DIVERGENT, every difference has a warning | 1 |',
       '| DIVERGENT, some difference has no warning | 2 |',
       '| DIVERGENT, warned, not matched to elements | 1 |',
+      '',
+      '| Always fails, by shape | Count | First row |',
+      '| --- | ---: | --- |',
+      ...ALWAYS_FAILING_SHAPES.map((shape) =>
+        shape === 'task-date-unreadable'
+          ? `| ${shape} | 2 | deploys, but review fails every time it runs (${shape}) |`
+          : `| ${shape} | 0 | - |`,
+      ),
       '',
     ].join('\n'),
   );

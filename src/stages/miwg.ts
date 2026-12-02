@@ -60,7 +60,7 @@ export async function run(ctx: { engine?: Engine; args: string[] }) {
 export function render(rows: Row[]): string {
   const sorted = [...rows].sort((a, b) => (a.key < b.key ? -1 : 1));
   const detail = (r: Row) =>
-    String(r.construct ?? (r.step ? `step ${r.step}` : '-'));
+    String(r.construct ?? r.shape ?? (r.step ? `step ${r.step}` : '-'));
   const lines = [
     sharedTables(rows),
     `Models: ${rows.length}`,

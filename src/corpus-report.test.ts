@@ -35,9 +35,18 @@ const ROWS: CorpusRow[] = [
   }),
   row('corpus/6', 'INVALID_INPUT', 5, '1-10', null),
   row('corpus/7', 'TOOL_ERROR', 1, '51+', 'S3', { step: 'build' }),
+  // Deploys, but the importer refuses it for a failing element: outside every rate, no structural key.
+  row('corpus/8', 'ALWAYS_FAILS', 6, '1-10', null, {
+    shape: 'flow-condition-empty',
+    elementId: 'flow_1',
+  }),
+  row('corpus/9', 'ALWAYS_FAILS', 2, '11-25', null, {
+    shape: 'flow-condition-empty',
+    elementId: 'flow_2',
+  }),
 ];
 
-test('the three levels count copies, contents and structural groups, split groups count every member, and invalid inputs stay outside every denominator', () => {
+test('the three levels count copies, contents and structural groups, split groups count every member, and invalid inputs and originals that always fail stay outside every denominator', () => {
   const zero = { raw: 0, sha1: 0, structural: 0 };
   const none = {
     EQUIVALENT: zero,
@@ -49,6 +58,7 @@ test('the three levels count copies, contents and structural groups, split group
   assert.deepEqual(levels(ROWS), {
     population: { raw: 12, sha1: 6, structural: 5 },
     invalid: { raw: 5, sha1: 1 },
+    alwaysFails: { raw: 8, sha1: 2 },
     categories: {
       EQUIVALENT: { raw: 4, sha1: 2, structural: 1 },
       EQUIVALENT_BY_EXCEPTION: { raw: 4, sha1: 1, structural: 1 },
@@ -63,6 +73,7 @@ test('the three levels count copies, contents and structural groups, split group
       'uncontrolled-flow': zero,
       'nested-forks': zero,
       'derived-name': zero,
+      unreachable: zero,
     },
     noMatchAtGateway: zero,
     passes: { raw: 8, sha1: 3, structural: 2 },
@@ -114,4 +125,45 @@ test('the report states the one pass rate over copies, contents and structural g
     '| pass: equivalent, nothing dropped that Operaton reads | 8 (66.7%) | 3 (50.0%) | 2 (40.0%) |',
     '',
   ]);
+});
+
+test('the report counts the originals that always fail beside the undeployed ones and lists them per shape', () => {
+  const report = render(ROWS, {
+    frame: {
+      source: { path: 'frame.csv' },
+      sha256: 'frame-digest',
+      rows: 25,
+      artifacts: 9,
+      repositories: 1,
+    },
+    acquisition: { started: 'a', finished: 'b', limit: null },
+    decay: {
+      repositories: { total: 1, resolved: 1, branchMissing: 0, unavailable: 0 },
+      artifacts: {
+        total: 9,
+        intact: 9,
+        changed: 0,
+        missing: 0,
+        unavailable: 0,
+      },
+      placeholder: { contents: 0, rows: 0 },
+    },
+    screening: { prefiltered: 0 },
+  });
+  const lines = report.split('\n');
+  assert.deepEqual(
+    lines.filter(
+      (l) =>
+        l.startsWith('| Not deployed') ||
+        l.startsWith('| Deploys, fails every run') ||
+        l.startsWith('| flow-condition-'),
+    ),
+    [
+      '| Not deployed (INVALID_INPUT) | 1 |',
+      '| Deploys, fails every run (ALWAYS_FAILS) | 2 |',
+      '| flow-condition-without-opener | 0 | 0 | - |',
+      '| flow-condition-text-around-template | 0 | 0 | - |',
+      '| flow-condition-empty | 8 | 2 | deploys, but flow_1 fails every time it runs (flow-condition-empty) |',
+    ],
+  );
 });

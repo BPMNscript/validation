@@ -1,5 +1,12 @@
-import { CATEGORIES, TOLERANCES, type Category } from './classify.ts';
 import {
+  CATEGORIES,
+  inRate,
+  TOLERANCES,
+  type Category,
+  type RatedCategory,
+} from './classify.ts';
+import {
+  alwaysFailsRowText,
   NO_MATCH,
   PASS_RATE,
   share,
@@ -7,6 +14,7 @@ import {
   WARNED_DIVERGENCE,
   type Row,
 } from './report.ts';
+import { ALWAYS_FAILING_SHAPES } from '../.tool/bpmnscript/packages/transform/out/index.js';
 import { BANDS } from './screen.ts';
 
 /** A row of the corpus stage: one distinct content (SHA-1) of the frame that passed the prefilter. */
@@ -26,7 +34,7 @@ export type CorpusRow = Row & {
 type Counts = { raw: number; sha1: number; structural: number };
 
 /** The categories a deployable row can end in. */
-const MEASURED = CATEGORIES.filter((c) => c !== 'INVALID_INPUT');
+const MEASURED = CATEGORIES.filter(inRate);
 const EXCEPTIONS = Object.keys(TOLERANCES).filter(
   (n) => TOLERANCES[n]!.exception,
 );
@@ -70,11 +78,12 @@ export function structuralUnits(rows: readonly CorpusRow[]) {
  * The counting core: the deployable population and its categories, passes,
  * exceptions and size bands at three levels. Raw weights each content by its frame
  * copies, SHA-1 counts contents, structural counts the units of
- * {@link structuralUnits}. `INVALID_INPUT` rows are outside the population and
- * every denominator.
+ * {@link structuralUnits}. `INVALID_INPUT` and `ALWAYS_FAILS` rows are outside
+ * the population and every denominator; neither has a structural key, since
+ * the importer reads neither.
  */
 export function levels(all: readonly CorpusRow[]) {
-  const rows = all.filter((r) => r.category !== 'INVALID_INPUT');
+  const rows = all.filter((r) => inRate(r.category));
   const { units, merged, split } = structuralUnits(rows);
   // Members of a unit share category, exceptions and band, so testing the first tests them all.
   const at = (p: (r: CorpusRow) => boolean): Counts => ({
@@ -82,16 +91,17 @@ export function levels(all: readonly CorpusRow[]) {
     sha1: rows.filter(p).length,
     structural: units.filter((u) => p(u[0]!)).length,
   });
-  const invalid = all.filter((r) => r.category === 'INVALID_INPUT');
+  const outside = (c: Category) => {
+    const hit = all.filter((r) => r.category === c);
+    return { raw: hit.reduce((n, r) => n + r.copies, 0), sha1: hit.length };
+  };
   return {
     population: at(() => true),
-    invalid: {
-      raw: invalid.reduce((n, r) => n + r.copies, 0),
-      sha1: invalid.length,
-    },
+    invalid: outside('INVALID_INPUT'),
+    alwaysFails: outside('ALWAYS_FAILS'),
     categories: Object.fromEntries(
       MEASURED.map((c) => [c, at((r) => r.category === c)]),
-    ) as Record<Exclude<Category, 'INVALID_INPUT'>, Counts>,
+    ) as Record<RatedCategory, Counts>,
     exceptions: Object.fromEntries(
       EXCEPTIONS.map((n) => [n, at((r) => r.exceptions.includes(n))]),
     ),
@@ -165,7 +175,7 @@ export function render(all: Row[], inputs: Record<string, unknown>): string {
   const rows = all as CorpusRow[];
   const { frame, acquisition, decay, screening } = inputs as Inputs;
   const l = levels(rows);
-  const population = rows.filter((r) => r.category !== 'INVALID_INPUT');
+  const population = rows.filter((r) => inRate(r.category));
   const { repositories: rep, artifacts: art } = decay;
   const source = frame.source.doi
     ? `${frame.source.doi} (version ${frame.source.version})`
@@ -251,6 +261,7 @@ export function render(all: Row[], inputs: Record<string, unknown>): string {
         ['Prefiltered', screening.prefiltered!],
         ['Deployed as written (population)', l.population.sha1],
         ['Not deployed (INVALID_INPUT)', l.invalid.sha1],
+        ['Deploys, fails every run (ALWAYS_FAILS)', l.alwaysFails.sha1],
       ],
     ),
     '## Outcomes',
@@ -305,6 +316,24 @@ export function render(all: Row[], inputs: Record<string, unknown>): string {
         ['Groups of several contents counted once', l.merged],
         ['Groups split because their members disagree', l.split],
       ],
+    ),
+    '## Always fails',
+    '',
+    'Originals that deploy but hold an element that fails every time it runs; outside every rate.',
+    '',
+    table(
+      ['Always fails, by shape', 'Raw', 'SHA-1', 'First row'],
+      ALWAYS_FAILING_SHAPES.map((shape) => {
+        const hit = rows.filter(
+          (r) => r.category === 'ALWAYS_FAILS' && r.shape === shape,
+        );
+        return [
+          shape,
+          hit.reduce((n, r) => n + r.copies, 0),
+          hit.length,
+          hit[0] ? alwaysFailsRowText(hit[0]) : '-',
+        ];
+      }),
     ),
     ...optional(
       'Refusals',

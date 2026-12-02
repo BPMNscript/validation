@@ -23,6 +23,12 @@ const rows: [string, Measurement, Category, string[]][] = [
     [],
   ],
   [
+    'an original that deploys but holds an element failing every run',
+    { kind: 'always-fails', elementId: 'flow', shape: 'flow-condition-empty' },
+    'ALWAYS_FAILS',
+    [],
+  ],
+  [
     'an invalid input',
     { kind: 'invalid-input', reason: 'r' },
     'INVALID_INPUT',
@@ -33,6 +39,12 @@ const rows: [string, Measurement, Category, string[]][] = [
     { kind: 'tool-error', step: 'import', message: 'm' },
     'TOOL_ERROR',
     [],
+  ],
+  [
+    'unreachable elements are an exception (xii)',
+    compared('canonical', [['unreachable']]),
+    'EQUIVALENT_BY_EXCEPTION',
+    ['unreachable'],
   ],
   [
     'bookkeeping alone, even grouped',

@@ -339,7 +339,7 @@ test('a script condition is classified through its fence key, whether it changes
   const process = (condition: string) =>
     `<bpmn:process id="p" isExecutable="true">
     <bpmn:startEvent id="s"/>
-    <bpmn:exclusiveGateway id="g"/>
+    <bpmn:inclusiveGateway id="g"/>
     <bpmn:endEvent id="e"/>
     <bpmn:endEvent id="f"/>
     <bpmn:sequenceFlow id="f0" sourceRef="s" targetRef="g"/>
@@ -362,7 +362,7 @@ test('a script condition is classified through its fence key, whether it changes
       '<bpmn:conditionExpression>${x > 1}</bpmn:conditionExpression>',
       [UNCLASSIFIED],
     ],
-    ['a script that is dropped', script('x > 1'), '', [UNCLASSIFIED]],
+    ['a script that is dropped', script('x > 1'), '', [ONLY_ROUTE]],
   ];
   const result = [];
   for (const [title, a, b] of rows) {

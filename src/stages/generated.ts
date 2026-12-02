@@ -3,7 +3,7 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
-import { classify, type Measurement } from '../classify.ts';
+import { classify, inRate, type Measurement } from '../classify.ts';
 import { sharedTables, tolerance, type Row } from '../report.ts';
 import { TOOL_DIR } from '../tool.ts';
 
@@ -201,7 +201,7 @@ export function render(rows: Row[]): string {
 }
 
 function section(ordering: string, rows: Row[]): string {
-  const valid = rows.filter((r) => r.category !== 'INVALID_INPUT');
+  const valid = rows.filter((r) => inRate(r.category));
   const cleanPrint = valid.filter(
     (r) => r.cls === 'clean' && (r.printWarnings as string[]).length === 0,
   ).length;

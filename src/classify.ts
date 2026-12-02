@@ -7,12 +7,43 @@ export const CATEGORIES = [
   'OUT_OF_SCOPE',
   'TOOL_ERROR',
   'INVALID_INPUT',
+  'ALWAYS_FAILS',
 ] as const;
 
 export type Category = (typeof CATEGORIES)[number];
 
+/**
+ * The categories outside every rate: an original Operaton refuses, and one it
+ * deploys that holds an element failing on every run. Neither says anything
+ * about the rebuild, so neither is in a denominator.
+ */
+export const OUTSIDE_RATE: readonly Category[] = [
+  'INVALID_INPUT',
+  'ALWAYS_FAILS',
+];
+
+export type RatedCategory = Exclude<Category, 'INVALID_INPUT' | 'ALWAYS_FAILS'>;
+
+export const inRate = (c: Category): c is RatedCategory =>
+  !OUTSIDE_RATE.includes(c);
+
+/** The sentence a row of ALWAYS_FAILS carries as its message. */
+export const alwaysFailsText = (elementId: string, shape: string): string =>
+  `deploys, but ${elementId} fails every time it runs (${shape})`;
+
 type Numeral =
-  'i' | 'ii' | 'iii' | 'iv' | 'v' | 'vi' | 'vii' | 'viii' | 'ix' | 'x' | 'xi';
+  | 'i'
+  | 'ii'
+  | 'iii'
+  | 'iv'
+  | 'v'
+  | 'vi'
+  | 'vii'
+  | 'viii'
+  | 'ix'
+  | 'x'
+  | 'xi'
+  | 'xii';
 
 /**
  * Normalization name -> tolerance numeral, in the order of the pinned helper's
@@ -36,10 +67,12 @@ export const TOLERANCES: Record<
   'nested-forks': { numeral: 'ix', exception: true },
   'dangling-error-reference': { numeral: 'x', exception: false },
   'derived-name': { numeral: 'xi', exception: true },
+  unreachable: { numeral: 'xii', exception: true },
 };
 
 export type Measurement =
   | { kind: 'invalid-input'; reason: string }
+  | { kind: 'always-fails'; elementId: string; shape: string }
   | { kind: 'refused'; construct: string; reason: string; message: string }
   | { kind: 'tool-error'; step: string; message: string }
   | {
@@ -66,6 +99,8 @@ export function classify(m: Measurement): {
   switch (m.kind) {
     case 'invalid-input':
       return { category: 'INVALID_INPUT', exceptions: [] };
+    case 'always-fails':
+      return { category: 'ALWAYS_FAILS', exceptions: [] };
     case 'refused':
       return { category: 'OUT_OF_SCOPE', exceptions: [] };
     case 'tool-error':

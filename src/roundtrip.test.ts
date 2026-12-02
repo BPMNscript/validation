@@ -333,6 +333,82 @@ test('refusals share a reason exactly when they differ only in ids, names and co
   ]);
 });
 
+// A listener keeps the gateway from being folded into the start, so it stays an element of its own.
+const LISTENER =
+  '<bpmn:extensionElements><operaton:executionListener event="start" class="a.B" /></bpmn:extensionElements>';
+
+// A route condition without `${}` is a string to Operaton, so the route fails on every evaluation.
+const BARE_CONDITION = executable(`
+  <bpmn:startEvent id="begin" />
+  <bpmn:sequenceFlow id="f1" sourceRef="begin" targetRef="ok" />
+  <bpmn:exclusiveGateway id="ok" default="no" />
+  <bpmn:sequenceFlow id="yes" sourceRef="ok" targetRef="done">
+    <bpmn:conditionExpression>approved</bpmn:conditionExpression>
+  </bpmn:sequenceFlow>
+  <bpmn:sequenceFlow id="no" sourceRef="ok" targetRef="done" />
+  <bpmn:endEvent id="done" />`);
+
+test('an original that deploys but fails every run is ALWAYS_FAILS, ahead of the refusals, and one the engine refuses is not', async () => {
+  const engine = { url: 'unused', version: 'stub', stop: async () => {} };
+  const deploys: Deployment = { deployed: true, definitions: 1 };
+  const refused: Deployment = { deployed: false, definitions: 0, error: 'no' };
+  const cases: [string, string, Deployment][] = [
+    ['a route condition without an opener, deployed', BARE_CONDITION, deploys],
+    ['the same document, not deployed', BARE_CONDITION, refused],
+    ['another refusal', UNBOUND('t1'), deploys],
+  ];
+  const seen = [];
+  for (const [title, xml, original] of cases) {
+    const row = await roundTripRow(engine, xml, 'x', original);
+    seen.push([
+      title,
+      {
+        category: row.category,
+        shape: row.shape,
+        elementId: row.elementId,
+        construct: row.construct,
+        message:
+          row.shape || row.construct === 'ElementFailsEveryRunError'
+            ? row.message
+            : undefined,
+      },
+    ]);
+  }
+  assert.deepEqual(seen, [
+    [
+      'a route condition without an opener, deployed',
+      {
+        category: 'ALWAYS_FAILS',
+        shape: 'flow-condition-without-opener',
+        elementId: 'yes',
+        construct: undefined,
+        message:
+          'deploys, but yes fails every time it runs (flow-condition-without-opener)',
+      },
+    ],
+    [
+      'the same document, not deployed',
+      {
+        category: 'OUT_OF_SCOPE',
+        shape: undefined,
+        elementId: undefined,
+        construct: 'ElementFailsEveryRunError',
+        message: 'yes fails every time it runs (flow-condition-without-opener)',
+      },
+    ],
+    [
+      'another refusal',
+      {
+        category: 'OUT_OF_SCOPE',
+        shape: undefined,
+        elementId: undefined,
+        construct: 'UnsupportedServiceTaskFormError',
+        message: undefined,
+      },
+    ],
+  ]);
+});
+
 // Nine differences: the gateway `ok`, the task `work`, the flow `ok -> work`,
 // the flow `work -> done`, the boundary `late` on `work` and its flow to
 // `done`, and the step `extra` with its two flows, which only the second model
@@ -348,7 +424,7 @@ async function divergentPair(): Promise<[BpmnDocument, BpmnDocument]> {
     <bpmn:sequenceFlow id="no" sourceRef="ok" targetRef="done" />
     <bpmn:endEvent id="done" />`;
   const original =
-    executable(`${shared('<bpmn:exclusiveGateway id="ok" default="no" />', 'approved')}
+    executable(`${shared('<bpmn:exclusiveGateway id="ok" default="no">' + LISTENER + '</bpmn:exclusiveGateway>', 'approved')}
     <bpmn:userTask id="work" name="Work" />
     <bpmn:boundaryEvent id="late" attachedToRef="work">
       <bpmn:timerEventDefinition><bpmn:timeDuration>PT1H</bpmn:timeDuration></bpmn:timerEventDefinition>
@@ -356,7 +432,7 @@ async function divergentPair(): Promise<[BpmnDocument, BpmnDocument]> {
     <bpmn:sequenceFlow id="f3" sourceRef="late" targetRef="done" />
     <bpmn:sequenceFlow id="f2" sourceRef="work" targetRef="done" />`);
   const changed =
-    executable(`${shared('<bpmn:exclusiveGateway id="ok" default="no" operaton:asyncBefore="true" />', 'rejected')}
+    executable(`${shared('<bpmn:exclusiveGateway id="ok" default="no" operaton:asyncBefore="true">' + LISTENER + '</bpmn:exclusiveGateway>', 'rejected')}
     <bpmn:userTask id="work" name="Other" />
     <bpmn:sequenceFlow id="f2" sourceRef="work" targetRef="extra" />
     <bpmn:task id="extra" />

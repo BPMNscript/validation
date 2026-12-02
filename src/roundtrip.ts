@@ -3,6 +3,7 @@ import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
+  ElementFailsEveryRunError,
   irToDsl,
   isGateway,
   UnsupportedConstructError,
@@ -16,7 +17,7 @@ import {
 } from '../.tool/bpmnscript/tests/helpers/model-equivalence.ts';
 // @ts-expect-error bpmn-moddle ships no declarations resolvable from this package
 import { BpmnModdle } from '../.tool/bpmnscript/node_modules/bpmn-moddle/dist/index.js';
-import { classify, type Measurement } from './classify.ts';
+import { alwaysFailsText, classify, type Measurement } from './classify.ts';
 import { deploy, type Deployment, type Engine } from './engine.ts';
 import { cliPath } from './tool.ts';
 
@@ -195,6 +196,18 @@ export async function roundTrip(
   try {
     original = await xmlToIr(xml);
   } catch (err) {
+    if (parsed.code === 1 && err instanceof ElementFailsEveryRunError) {
+      // Before the refusal branch below: the error extends UnsupportedConstructError.
+      return {
+        measurement: {
+          kind: 'always-fails',
+          elementId: err.elementId,
+          shape: err.shape,
+        },
+        printWarnings: 0,
+        importWarnings: {},
+      };
+    }
     if (parsed.code === 1 && err instanceof UnsupportedConstructError) {
       return {
         measurement: {
@@ -354,10 +367,12 @@ export async function roundTripRow(
     const rebuildError = short
       ? `deployed ${rebuild.definitions} of the original's ${original.definitions} process definitions`
       : rebuild?.error;
-    const m: Measurement =
+    const m: Measurement = demoteUndeployed(
       rt.measurement.kind === 'compared'
         ? { ...rt.measurement, rebuildDeploys }
-        : rt.measurement;
+        : rt.measurement,
+      original,
+    );
     const verdict = classify(m);
     const refused =
       m.kind === 'compared' &&
@@ -372,12 +387,16 @@ export async function roundTripRow(
       level: m.kind === 'compared' ? m.level : undefined,
       construct: m.kind === 'refused' ? m.construct : undefined,
       reason: m.kind === 'refused' ? m.reason : undefined,
+      shape: m.kind === 'always-fails' ? m.shape : undefined,
+      elementId: m.kind === 'always-fails' ? m.elementId : undefined,
       step: refused ? 'deploy' : m.kind === 'tool-error' ? m.step : undefined,
       message: refused
         ? rebuildError
-        : m.kind === 'refused' || m.kind === 'tool-error'
-          ? m.message
-          : undefined,
+        : m.kind === 'always-fails'
+          ? alwaysFailsText(m.elementId, m.shape)
+          : m.kind === 'refused' || m.kind === 'tool-error'
+            ? m.message
+            : undefined,
       importWarnings: rt.importWarnings,
       printWarnings: rt.printWarnings,
       engineReadDrops: rt.engineReadDrops,
@@ -389,6 +408,21 @@ export async function roundTripRow(
   } finally {
     await rm(workDir, { recursive: true, force: true });
   }
+}
+
+/**
+ * ALWAYS_FAILS claims an original that deploys. One the engine refuses (a
+ * stage that does not gate on the deployment, MIWG) stays an ordinary refusal.
+ */
+function demoteUndeployed(m: Measurement, original: Deployment): Measurement {
+  if (m.kind !== 'always-fails' || original.deployed) return m;
+  const message = `${m.elementId} fails every time it runs (${m.shape})`;
+  return {
+    kind: 'refused',
+    construct: 'ElementFailsEveryRunError',
+    reason: `ElementFailsEveryRunError: ${m.shape}`,
+    message,
+  };
 }
 
 /**

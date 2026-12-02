@@ -1,4 +1,11 @@
-import { CATEGORIES, TOLERANCES, type Category } from './classify.ts';
+import { ALWAYS_FAILING_SHAPES } from '../.tool/bpmnscript/packages/transform/out/index.js';
+import {
+  alwaysFailsText,
+  CATEGORIES,
+  inRate,
+  TOLERANCES,
+  type Category,
+} from './classify.ts';
 
 /** One result row of a stage; stages add their own fields after these. */
 export type Row = {
@@ -47,7 +54,7 @@ export const WARNED_DIVERGENCE: [string, (r: Row) => boolean][] = [
 ].map((line) => [line, (r: Row) => divergenceLine(r) === line]);
 
 /**
- * The rate a report states over the rows outside `INVALID_INPUT`. A pass is an
+ * The rate a report states over the rows outside `INVALID_INPUT` and `ALWAYS_FAILS`. A pass is an
  * equivalent row, and an equivalent row has dropped nothing Operaton reads,
  * since `classify` makes such a drop DIVERGENT.
  */
@@ -76,10 +83,31 @@ const table = (head: string, lines: [string, number | string][]): string =>
     '',
   ].join('\n');
 
+/** The row text of an ALWAYS_FAILS row, built from the fields the row records. */
+export const alwaysFailsRowText = (r: Row): string =>
+  alwaysFailsText(String(r.elementId), String(r.shape));
+
+/**
+ * ALWAYS_FAILS rows per shape, every shape of the pinned importer printed even
+ * at zero, each with the text of its first row.
+ */
+export function alwaysFailsTable(rows: readonly Row[]): string {
+  const mine = rows.filter((r) => r.category === 'ALWAYS_FAILS');
+  return [
+    '| Always fails, by shape | Count | First row |',
+    '| --- | ---: | --- |',
+    ...ALWAYS_FAILING_SHAPES.map((shape) => {
+      const hit = mine.filter((r) => r.shape === shape);
+      return `| ${shape} | ${hit.length} | ${hit[0] ? alwaysFailsRowText(hit[0]) : '-'} |`;
+    }),
+    '',
+  ].join('\n');
+}
+
 /**
  * The tables every stage report starts with: rows per category, the pass
- * rate, rows per real exception and the divergence split, each printed even
- * at zero so two reports line up.
+ * rate, rows per real exception, the divergence split and the ALWAYS_FAILS
+ * rows per shape, each printed even at zero so two reports line up.
  */
 export function sharedTables(rows: readonly Row[]): string {
   const count = (pred: (r: Row) => boolean) => rows.filter(pred).length;
@@ -90,7 +118,7 @@ export function sharedTables(rows: readonly Row[]): string {
     ]),
     ['Total', rows.length],
   ]);
-  const measured = rows.filter((r) => r.category !== 'INVALID_INPUT');
+  const measured = rows.filter((r) => inRate(r.category));
   const [label, passes] = PASS_RATE;
   const rate = table('Pass rate', [
     [label, share(measured.filter(passes).length, measured.length)],
@@ -109,7 +137,7 @@ export function sharedTables(rows: readonly Row[]): string {
     'Divergence',
     WARNED_DIVERGENCE.map(([label, p]): [string, number] => [label, count(p)]),
   );
-  return `${categories}\n${rate}\n${exceptions}\n${warned}`;
+  return `${categories}\n${rate}\n${exceptions}\n${warned}\n${alwaysFailsTable(rows)}`;
 }
 
 /**

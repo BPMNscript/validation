@@ -157,7 +157,8 @@ async function structure(
   xml: string,
   row: { construct?: string; step?: string; category: string },
 ): Promise<string | null> {
-  if (row.construct !== undefined) return null;
+  if (row.construct !== undefined || row.category === 'ALWAYS_FAILS')
+    return null;
   if (row.category === 'TOOL_ERROR' && row.step === 'import') return null;
   return structuralKey((await xmlToIr(xml)).processes);
 }

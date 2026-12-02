@@ -54,9 +54,14 @@ The helper reports facts, and `src/classify.ts` turns them into exactly one cate
 - `OUT_OF_SCOPE`: BPMNscript refused the model and named the construct it can't express.
 - `TOOL_ERROR`: the CLI crashed, timed out, or wrote something it couldn't read back, or the models match but the rebuild does not deploy (step `deploy`).
 - `INVALID_INPUT`: the input isn't part of the population, for example an original Operaton refuses to deploy.
+- `ALWAYS_FAILS`: the original deploys, but the importer found an element that fails every time it runs, such as a route condition Operaton reads as text or a delegate expression that evaluates to text.
+  Each shape has engine evidence that no run gets past the element, and a shape whose failure depends on data, classpath or the API used does not qualify.
+  The row text is "deploys, but <element> fails every time it runs (<shape>)", and every stage report counts the rows per shape.
+  Like `INVALID_INPUT`, the category is outside every rate.
+  The importer refuses in document order, so a model refused earlier for another construct stays `OUT_OF_SCOPE`.
 
 The stages marked "Engine" deploy both the original and the rebuild to Operaton, then delete them again.
-An original the engine refuses is `INVALID_INPUT`, and whether the rebuild deploys is recorded beside the category.
+An original the engine refuses is `INVALID_INPUT` even if it also holds an element that always fails, and whether the rebuild deploys is recorded beside the category.
 A rebuild deploys when the engine accepts it and it yields at least as many process definitions as the original, so a rebuild that loses an executable process does not deploy.
 The `miwg` stage records the original's deployment without making it a gate, because 21 of the 22 reference models deploy no process definition as published.
 Operaton reads the file behind a script's `classpath://` or `deployment://` path only when the script first runs, so the original and the rebuild deploy without it.
@@ -64,7 +69,7 @@ Any engine error other than a refusal of the document stops the stage.
 
 ## Pass rate
 
-Every round-trip report states one rate over the rows outside `INVALID_INPUT`: the share of rows that are `EQUIVALENT` or `EQUIVALENT_BY_EXCEPTION`.
+Every round-trip report states one rate over the rows outside `INVALID_INPUT` and `ALWAYS_FAILS`: the share of rows that are `EQUIVALENT` or `EQUIVALENT_BY_EXCEPTION`.
 A row in either category also dropped nothing Operaton reads.
 The importer marks each warning that reports a drop of content the engine reads when it deploys or runs the original, and `engineReadDrops` counts them per row.
 Content the engine reads is what Operaton's `BpmnParse` reads on deployment or its runtime reads when the process runs.
@@ -79,8 +84,8 @@ The rate over distinct files (SHA-1) is the headline figure, since the rate over
 |        | Tolerance                | The rebuild may differ by                                                                                             |
 | ------ | ------------------------ | --------------------------------------------------------------------------------------------------------------------- |
 | (i)    | synthesized ids          | ids the compiler mints (bookkeeping)                                                                                  |
-| (ii)   | gateway names            | the label of a gateway the rebuild leaves out under (iii), (vii) or (ix)                                              |
-| (iii)  | pass-through gateways    | a gateway with one way in and one way out                                                                             |
+| (ii)   | gateway names            | the label of a gateway the rebuild leaves out under (iii), (vii) or (ix), and the documentation of any gateway        |
+| (iii)  | pass-through gateways    | a gateway with one way in and one way out, and an exclusive gateway the print adds behind another one's default       |
 | (iv)   | element order            | the order elements are listed in (bookkeeping)                                                                        |
 | (v)    | expression parse trees   | an expression rewritten to an equivalent form, such as `#{...}` written back as `${...}` (bookkeeping)                |
 | (vi)   | implicit end             | an unnamed end event after a step with no outgoing flow                                                               |
@@ -89,12 +94,22 @@ The rate over distinct files (SHA-1) is the headline figure, since the rate over
 | (ix)   | nested forks             | one flat parallel fork instead of two nested ones                                                                     |
 | (x)    | dangling error reference | a declared `bpmn:error` without a message whose code equals an `errorRef` that resolved to no root (bookkeeping)      |
 | (xi)   | derived name             | the name the compiler derives from the id on a process or activity the original leaves unnamed                        |
+| (xii)  | unreachable              | elements nothing in the model can activate, left out on both sides                                                    |
 
 Bookkeeping never makes a row an exception.
 Besides (i) and (iv), three tolerances are bookkeeping because each only equates spellings that Operaton executes identically, with nothing observable differing.
 (v) compares JUEL expressions by parse tree, so `${}` and `#{}`, `a and b` and `a && b`, and spacing do not matter.
+It also equates condition text with surrounding whitespace, since Operaton trims it, a route condition that is the constant `true`, and an integer loop cardinality written with or without `${}`.
 (viii) treats the trailing unconditioned flow of an exclusive gateway as its default, which Operaton selects the same way and with the same history.
+It also covers the routes after the first unconditioned route of an exclusive split, which never run, and a default that is a node's only flow, which behaves as a plain flow.
+Conditions on flows out of parallel and event-based gateways and whitespace in documentation are not compared, since Operaton never reads them.
 (x) declares a `bpmn:error` for an `errorRef` that resolves to nothing, and Operaton already uses the reference text as the error code.
+(iii) also merges an exclusive gateway behind another one's default into it when the two select the same flow: the outer routes are tried first and the inner ones after, in one gateway.
+What differs is one gateway activity less in the history.
+(vii) also folds a split with a single route, an exclusive gateway with one conditioned route and a default or an inclusive one with one conditioned route, into the step in front of it, under the restrictions that keep the conditions in the same scope.
+(ii) accepts the missing documentation text of a gateway because Operaton stores it and never reads it during a run.
+(xii) leaves out an element that no start event, event sub-process, boundary event of a live host, link catch named by a live link throw or compensation handler of a live compensation boundary reaches, together with its flows.
+It is an exception because process instance modification can still start such an element in the original, and the rebuild then lacks it.
 A `DIVERGENT` row falls on exactly one of three lines of the report: every remaining difference is on an element with a warning, some difference is on an element without one, or the row carries a warning that is not matched to elements (a generated program records only whether its import or print warned).
 (vii) does not apply when Operaton runs the step as its own scope and the inserted fork carries a condition.
 The helper's `evaluatesInOwnScope` lists every such case, for example input or output parameters, an end listener, a loop, a boundary event, a sub-process or a call activity.
