@@ -49,7 +49,7 @@ The file's level is the worst level over its pairs, and a process missing from e
 The helper reports facts, and `src/classify.ts` turns them into exactly one category per row:
 
 - `EQUIVALENT`: Operaton runs the rebuild exactly as the original, and nothing it exposes differs except identifiers the tool generates.
-- `EQUIVALENT_BY_EXCEPTION`: the token flow is the same, but something the engine can observe differs, such as an added or removed gateway in the history, a name or an engine setting. A named tolerance covers it, and the row names which.
+- `EQUIVALENT_BY_EXCEPTION`: the token flow is the same, but something the engine can observe differs, such as an added or removed gateway in the history or a name. A named tolerance covers it, and the row names which.
 - `DIVERGENT`: the models still differ after every tolerance, or they match but the import dropped something Operaton reads (see Pass rate).
 - `OUT_OF_SCOPE`: BPMNscript refused the model and named the construct it can't express.
 - `TOOL_ERROR`: the CLI crashed, timed out, or wrote something it couldn't read back, or the models match but the rebuild does not deploy (step `deploy`).
@@ -71,36 +71,32 @@ Content the engine reads is what Operaton's `BpmnParse` reads on deployment or i
 The importer leaves dropped labels and documentation unmarked, and marks a dropped `operaton:properties` block only on a step bound with `operaton:type="external"`, the one place `BpmnParse` reads it.
 The count covers exactly the drops the importer marks this way.
 
-The rate includes tolerance (vi): the rebuild sets `historyTimeToLive` to `P30D` on a process that sets none.
-The engine runs with `enforceHistoryTimeToLive` off (see Pins), so it deploys the original either way.
-
 The corpus report gives the rate for every frame copy, every distinct file and every structural group.
 The rate over distinct files (SHA-1) is the headline figure, since the rate over copies (raw) counts a file once for every repository that copied it.
 
 ## Tolerances
 
-|        | Tolerance                    | The rebuild may differ by                                                                                             |
-| ------ | ---------------------------- | --------------------------------------------------------------------------------------------------------------------- |
-| (i)    | synthesized ids              | ids the compiler mints (bookkeeping)                                                                                  |
-| (ii)   | gateway names                | a gateway's label                                                                                                     |
-| (iii)  | pass-through gateways        | a gateway with one way in and one way out                                                                             |
-| (iv)   | element order                | the order elements are listed in (bookkeeping)                                                                        |
-| (v)    | expression parse trees       | an expression rewritten to an equivalent form, such as `#{...}` written back as `${...}` (bookkeeping)                |
-| (vi)   | default history time to live | `P30D` where the original sets none                                                                                   |
-| (vii)  | implicit end                 | an unnamed end event after a step with no outgoing flow                                                               |
-| (viii) | uncontrolled flow            | an explicit gateway where flows entered or left a step directly, unless the step's own scope evaluates the conditions |
-| (ix)   | unconditioned last route     | the last route of an exclusive split marked as the default (bookkeeping)                                              |
-| (x)    | nested forks                 | one flat parallel fork instead of two nested ones                                                                     |
-| (xi)   | dangling error reference     | a declared `bpmn:error` without a message whose code equals an `errorRef` that resolved to no root (bookkeeping)      |
-| (xii)  | derived name                 | the name the compiler derives from the id on a process or activity the original leaves unnamed                        |
+|        | Tolerance                | The rebuild may differ by                                                                                             |
+| ------ | ------------------------ | --------------------------------------------------------------------------------------------------------------------- |
+| (i)    | synthesized ids          | ids the compiler mints (bookkeeping)                                                                                  |
+| (ii)   | gateway names            | the label of a gateway the rebuild leaves out under (iii), (vii) or (ix)                                              |
+| (iii)  | pass-through gateways    | a gateway with one way in and one way out                                                                             |
+| (iv)   | element order            | the order elements are listed in (bookkeeping)                                                                        |
+| (v)    | expression parse trees   | an expression rewritten to an equivalent form, such as `#{...}` written back as `${...}` (bookkeeping)                |
+| (vi)   | implicit end             | an unnamed end event after a step with no outgoing flow                                                               |
+| (vii)  | uncontrolled flow        | an explicit gateway where flows entered or left a step directly, unless the step's own scope evaluates the conditions |
+| (viii) | unconditioned last route | the last route of an exclusive split marked as the default (bookkeeping)                                              |
+| (ix)   | nested forks             | one flat parallel fork instead of two nested ones                                                                     |
+| (x)    | dangling error reference | a declared `bpmn:error` without a message whose code equals an `errorRef` that resolved to no root (bookkeeping)      |
+| (xi)   | derived name             | the name the compiler derives from the id on a process or activity the original leaves unnamed                        |
 
 Bookkeeping never makes a row an exception.
 Besides (i) and (iv), three tolerances are bookkeeping because each only equates spellings that Operaton executes identically, with nothing observable differing.
 (v) compares JUEL expressions by parse tree, so `${}` and `#{}`, `a and b` and `a && b`, and spacing do not matter.
-(ix) treats the trailing unconditioned flow of an exclusive gateway as its default, which Operaton selects the same way and with the same history.
-(xi) declares a `bpmn:error` for an `errorRef` that resolves to nothing, and Operaton already uses the reference text as the error code.
+(viii) treats the trailing unconditioned flow of an exclusive gateway as its default, which Operaton selects the same way and with the same history.
+(x) declares a `bpmn:error` for an `errorRef` that resolves to nothing, and Operaton already uses the reference text as the error code.
 A `DIVERGENT` row falls on exactly one of three lines of the report: every remaining difference is on an element with a warning, some difference is on an element without one, or the row carries a warning that is not matched to elements (a generated program records only whether its import or print warned).
-(viii) does not apply when Operaton runs the step as its own scope and the inserted fork carries a condition.
+(vii) does not apply when Operaton runs the step as its own scope and the inserted fork carries a condition.
 The helper's `evaluatesInOwnScope` lists every such case, for example input or output parameters, an end listener, a loop, a boundary event, a sub-process or a call activity.
 It also does not apply, again only for a fork that carries a condition, to a script task or an expression service task when the process has an error event sub-process or an error boundary event anywhere, because those steps call the next flow inside their error propagation and a condition that throws then reaches the catcher.
 A run where no condition holds fails with an error naming the inserted gateway instead of the step, and the reports count those rows on their own line.
@@ -147,7 +143,7 @@ npm run analysis -- conditions --out <dir>
 - `src/fetch.ts`: the commits of the MIWG suite and the Operaton and Camunda 7 repositories.
 - `src/frame.ts`: the corpus frame by DOI and checksum.
 
-The engine runs with `enforceHistoryTimeToLive` and the job executor switched off, so a model without a history time to live still deploys and no timer fires during a check.
+The engine runs with `enforceHistoryTimeToLive` and the job executor switched off, so an original without a history time to live and its rebuild, which keeps the absence, both deploy, and no timer fires during a check.
 The image registers Operaton's Connect plug-in, so a step bound by a connector deploys.
 It ships no connector implementation such as the HTTP connector, which a check that only deploys does not need.
 

@@ -155,7 +155,7 @@ const rows: [string, string, Seen][] = [
     },
   ],
   [
-    'a named gateway comes back without its name, its layout and its ids',
+    'a named gateway keeps its name and comes back without its layout and its ids',
     MODELLED_GATEWAY,
     {
       measurement: {
@@ -163,20 +163,19 @@ const rows: [string, string, Seen][] = [
         level: 'same',
         normalizations: [
           ['synthesized-ids'],
-          ['gateway-names'],
           ['element-order'],
           ['derived-name'],
         ],
         engineReadDrops: 0,
       },
       rebuilt: true,
-      printWarnings: 1,
+      printWarnings: 0,
       importWarnings: { lane: 1 },
       engineReadDrops: 0,
       inventory: {
         layoutRegenerated: true,
         idsReplaced: 8,
-        gatewayLabelsDropped: 1,
+        gatewayLabelsDropped: 0,
         labels: { original: 2, preserved: 2 },
       },
     },

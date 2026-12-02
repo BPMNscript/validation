@@ -48,15 +48,12 @@ const rows: [string, Measurement, Category, string[]][] = [
   ],
   [
     'two exceptions are named in table order',
-    compared('canonical', [
-      ['default-history-time-to-live'],
-      ['gateway-names'],
-    ]),
+    compared('canonical', [['implicit-end'], ['gateway-names']]),
     'EQUIVALENT_BY_EXCEPTION',
-    ['gateway-names', 'default-history-time-to-live'],
+    ['gateway-names', 'implicit-end'],
   ],
   [
-    'expression spellings, an unconditioned last route and a dangling error reference are bookkeeping (v, ix, xi)',
+    'expression spellings, an unconditioned last route and a dangling error reference are bookkeeping (v, viii, x)',
     compared('canonical', [
       ['expression-parse-trees'],
       ['unconditioned-last-route'],
@@ -66,7 +63,7 @@ const rows: [string, Measurement, Category, string[]][] = [
     [],
   ],
   [
-    'bookkeeping v, ix and xi next to an exception names only the exception',
+    'bookkeeping v, viii and x next to an exception names only the exception',
     compared('canonical', [
       ['expression-parse-trees', 'unconditioned-last-route'],
       ['dangling-error-reference', 'gateway-names'],
@@ -75,7 +72,7 @@ const rows: [string, Measurement, Category, string[]][] = [
     ['gateway-names'],
   ],
   [
-    'a name the export derives from the id is the named exception (xii)',
+    'a name the export derives from the id is the named exception (xi)',
     compared('canonical', [['derived-name']]),
     'EQUIVALENT_BY_EXCEPTION',
     ['derived-name'],

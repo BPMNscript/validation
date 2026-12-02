@@ -12,18 +12,7 @@ export const CATEGORIES = [
 export type Category = (typeof CATEGORIES)[number];
 
 type Numeral =
-  | 'i'
-  | 'ii'
-  | 'iii'
-  | 'iv'
-  | 'v'
-  | 'vi'
-  | 'vii'
-  | 'viii'
-  | 'ix'
-  | 'x'
-  | 'xi'
-  | 'xii';
+  'i' | 'ii' | 'iii' | 'iv' | 'v' | 'vi' | 'vii' | 'viii' | 'ix' | 'x' | 'xi';
 
 /**
  * Normalization name -> tolerance numeral, in the order of the pinned helper's
@@ -41,13 +30,12 @@ export const TOLERANCES: Record<
   'pass-through-gateways': { numeral: 'iii', exception: true },
   'element-order': { numeral: 'iv', exception: false },
   'expression-parse-trees': { numeral: 'v', exception: false },
-  'default-history-time-to-live': { numeral: 'vi', exception: true },
-  'implicit-end': { numeral: 'vii', exception: true },
-  'uncontrolled-flow': { numeral: 'viii', exception: true },
-  'unconditioned-last-route': { numeral: 'ix', exception: false },
-  'nested-forks': { numeral: 'x', exception: true },
-  'dangling-error-reference': { numeral: 'xi', exception: false },
-  'derived-name': { numeral: 'xii', exception: true },
+  'implicit-end': { numeral: 'vi', exception: true },
+  'uncontrolled-flow': { numeral: 'vii', exception: true },
+  'unconditioned-last-route': { numeral: 'viii', exception: false },
+  'nested-forks': { numeral: 'ix', exception: true },
+  'dangling-error-reference': { numeral: 'x', exception: false },
+  'derived-name': { numeral: 'xi', exception: true },
 };
 
 export type Measurement =
