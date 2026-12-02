@@ -53,10 +53,25 @@ const rows: [string, Measurement, Category, string[]][] = [
     [],
   ],
   [
-    'a group of bookkeeping and an exception names only the exception',
-    compared('canonical', [['synthesized-ids', 'pass-through-gateways']]),
+    'a group that holds a bookkeeping name is covered by it, so its exception is redundant',
+    compared('canonical', [['expression-parse-trees', 'unreachable']]),
+    'EQUIVALENT',
+    [],
+  ],
+  [
+    'a group of exceptions alone needs one of them, and all are named',
+    compared('canonical', [['pass-through-gateways', 'uncontrolled-flow']]),
     'EQUIVALENT_BY_EXCEPTION',
-    ['pass-through-gateways'],
+    ['pass-through-gateways', 'uncontrolled-flow'],
+  ],
+  [
+    'a mixed group beside an exception-only group names only the latter',
+    compared('canonical', [
+      ['synthesized-ids', 'pass-through-gateways'],
+      ['implicit-end', 'nested-forks'],
+    ]),
+    'EQUIVALENT_BY_EXCEPTION',
+    ['implicit-end', 'nested-forks'],
   ],
   [
     'two exceptions are named in table order',
@@ -78,7 +93,8 @@ const rows: [string, Measurement, Category, string[]][] = [
     'bookkeeping v, viii and x next to an exception names only the exception',
     compared('canonical', [
       ['expression-parse-trees', 'unconditioned-last-route'],
-      ['dangling-error-reference', 'gateway-names'],
+      ['dangling-error-reference'],
+      ['gateway-names'],
     ]),
     'EQUIVALENT_BY_EXCEPTION',
     ['gateway-names'],

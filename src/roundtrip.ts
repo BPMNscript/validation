@@ -17,7 +17,12 @@ import {
 } from '../.tool/bpmnscript/tests/helpers/model-equivalence.ts';
 // @ts-expect-error bpmn-moddle ships no declarations resolvable from this package
 import { BpmnModdle } from '../.tool/bpmnscript/node_modules/bpmn-moddle/dist/index.js';
-import { alwaysFailsText, classify, type Measurement } from './classify.ts';
+import {
+  alwaysFailsText,
+  classify,
+  exceptionsNeeded,
+  type Measurement,
+} from './classify.ts';
 import { deploy, type Deployment, type Engine } from './engine.ts';
 import { cliPath } from './tool.ts';
 
@@ -299,8 +304,8 @@ export async function roundTrip(
       ...(engineReadDrops > 0 ? [ENGINE_READ_DROP] : []),
     ].sort();
     const noMatchAtGateway =
-      report.normalizations.some((n) =>
-        n.names.includes('uncontrolled-flow'),
+      exceptionsNeeded(report.normalizations.map((n) => n.names)).includes(
+        'uncontrolled-flow',
       ) && failsAtInsertedGateway(original.processes);
     const warnedIds = [...original.warnings, ...printed].map(
       (w) => w.elementId,

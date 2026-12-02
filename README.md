@@ -97,6 +97,8 @@ The rate over distinct files (SHA-1) is the headline figure, since the rate over
 | (xii)  | unreachable              | elements nothing in the model can activate, left out on both sides                                                    |
 
 Bookkeeping never makes a row an exception.
+The comparison reports tolerances in groups of which any one suffices, so a group that holds a bookkeeping tolerance is covered by it and counts no exception.
+Only a group made of exceptions alone counts.
 Besides (i) and (iv), three tolerances are bookkeeping because each only equates spellings that Operaton executes identically, with nothing observable differing.
 (v) compares JUEL expressions by parse tree, so `${}` and `#{}`, `a and b` and `a && b`, and spacing do not matter.
 It also equates condition text with surrounding whitespace, since Operaton trims it, a route condition that is the constant `true`, and an integer loop cardinality written with or without `${}`.

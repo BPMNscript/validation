@@ -86,6 +86,25 @@ export type Measurement =
     };
 
 /**
+ * The exception names a comparison needs. A group lists names of which any one
+ * suffices, and bookkeeping always applies, so a group holding a bookkeeping
+ * name is covered without its exceptions; only groups made of exceptions alone
+ * count.
+ */
+export function exceptionsNeeded(normalizations: string[][]): string[] {
+  const needed = new Set<string>();
+  for (const group of normalizations) {
+    for (const name of group) {
+      if (!(name in TOLERANCES))
+        throw new Error(`Unknown normalization: ${name}`);
+    }
+    if (group.every((name) => TOLERANCES[name].exception))
+      group.forEach((name) => needed.add(name));
+  }
+  return [...needed];
+}
+
+/**
  * The category of one measurement. A compared pair is DIVERGENT when the
  * comparison found it changed or restructured, and also when it compares
  * equivalent but its import dropped something Operaton reads, since the
@@ -106,12 +125,7 @@ export function classify(m: Measurement): {
     case 'tool-error':
       return { category: 'TOOL_ERROR', exceptions: [] };
     case 'compared': {
-      const used = new Set<string>();
-      for (const name of m.normalizations.flat()) {
-        if (!(name in TOLERANCES))
-          throw new Error(`Unknown normalization: ${name}`);
-        if (TOLERANCES[name].exception) used.add(name);
-      }
+      const used = new Set(exceptionsNeeded(m.normalizations));
       if (
         m.level === 'restructured' ||
         m.level === 'changed' ||
