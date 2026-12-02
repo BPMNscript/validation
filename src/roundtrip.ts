@@ -373,11 +373,10 @@ export async function roundTripRow(
 /**
  * Whether some step of any process leaves through two or more flows, all
  * conditioned, and names no default, so a run where no condition holds stops
- * there. A single
- * conditioned flow gets no gateway. The rebuild routes the several flows
- * through an inserted inclusive gateway: the run stops at the same point and
- * rolls back the same way, but Operaton's error is ENGINE-02004 naming the
- * gateway instead of ENGINE-02006 naming the step.
+ * there. A single conditioned flow gets no gateway. The rebuild routes the
+ * several flows through an inserted inclusive gateway: the run stops at the
+ * same point and rolls back the same way, but Operaton's error is
+ * ENGINE-02004 naming the gateway instead of ENGINE-02006 naming the step.
  */
 export function failsAtInsertedGateway(document: BpmnDocument): boolean {
   return everyContainer(document).some((c) =>

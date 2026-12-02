@@ -14,7 +14,8 @@ const nonWhitespace = (s: string): number => s.replace(/\s/g, '').length;
 
 /**
  * Non-whitespace characters of a program, comments included, and of its
- * compiled XML without the diagram, which the program has no counterpart for.
+ * compiled XML without the diagram and the collaboration that frames its
+ * pools, which the program has no counterpart for.
  */
 export function measure(
   source: string,
@@ -23,10 +24,15 @@ export function measure(
   return {
     source: nonWhitespace(source),
     xml: nonWhitespace(
-      xml.replace(
-        /<([\w.-]+:)?BPMNDiagram[\s>][\s\S]*?<\/([\w.-]+:)?BPMNDiagram>/g,
-        '',
-      ),
+      xml
+        .replace(
+          /<([\w.-]+:)?BPMNDiagram[\s>][\s\S]*?<\/([\w.-]+:)?BPMNDiagram>/g,
+          '',
+        )
+        .replace(
+          /<([\w.-]+:)?collaboration[\s>][\s\S]*?<\/([\w.-]+:)?collaboration>/g,
+          '',
+        ),
     ),
   };
 }
@@ -82,7 +88,7 @@ export function render(all: StageRow[]): string {
   const rows = all as NotationRow[];
   const s = summary(rows);
   return [
-    'Non-whitespace characters of each example program, comments included, and of its compiled XML without the `BPMNDiagram` element.',
+    'Non-whitespace characters of each example program, comments included, and of its compiled XML without the `BPMNDiagram` and `collaboration` elements.',
     '',
     '| Measure | Value |',
     '| --- | ---: |',

@@ -21,7 +21,7 @@ There are five stages:
 | `purposive` | the BPMNscript examples and golden files, and every BPMN file of the Operaton and Camunda 7 repositories, each source reported as its own set | yes    |
 | `miwg`      | the MIWG reference models                                                                                                                     | yes    |
 | `corpus`    | BPMN files mined from GitHub (see below)                                                                                                      | yes    |
-| `notation`  | the BPMNscript examples, counting non-whitespace characters of each program and of its XML without the diagram                                | no     |
+| `notation`  | the BPMNscript examples, counting non-whitespace characters of each program and of its XML without the diagram and the collaboration          | no     |
 
 Each stage writes to `results/<stage>/`, or to `--out <dir>`.
 
