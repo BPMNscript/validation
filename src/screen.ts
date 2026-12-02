@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import type { BpmnProcess } from '../.tool/bpmnscript/packages/transform/out/index.js';
+import type { BpmnDocument } from '../.tool/bpmnscript/packages/transform/out/index.js';
 import {
   normalizeIr,
   stable,
@@ -127,10 +127,13 @@ export async function screen(
  * Two documents are structural duplicates exactly when the equivalence helper
  * calls their imported models `same`: layout, formatting, prefixes and element
  * order collapse; ids, names and every imported attribute still count. The
- * normalization is the helper's, not re-implemented here.
+ * normalization is the helper's, not re-implemented here. Processes are
+ * sorted by id because the helper pairs them by id, so their order in the
+ * file does not count either.
  */
-export function structuralKey(ir: BpmnProcess): string {
+export function structuralKey(document: BpmnDocument): string {
+  const processes = [...document].sort((x, y) => (x.id < y.id ? -1 : 1));
   return createHash('sha1')
-    .update(stable(normalizeIr(ir)))
+    .update(stable(processes.map((p) => normalizeIr(p))))
     .digest('hex');
 }

@@ -44,6 +44,8 @@ npm run typecheck
 ## Measuring a model
 
 The stage sends the model through the BPMNscript CLI and compares the original with the rebuild using the comparison helper that ships with BPMNscript (`tests/helpers/model-equivalence.ts`).
+A file with several processes is compared process by process with the helper's `compareDocuments`, which pairs each original process with the rebuilt process of the same id.
+The file's level is the worst level over its pairs, and a process missing from either side makes the file differ.
 The helper reports facts, and `src/classify.ts` turns them into exactly one category per row:
 
 - `EQUIVALENT`: the models match, at most after bookkeeping such as minted ids or element order.

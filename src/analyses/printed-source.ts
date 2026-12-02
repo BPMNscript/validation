@@ -400,7 +400,7 @@ async function spotCheck(): Promise<string> {
   const lines: string[][] = [];
   for (const e of entries) {
     const xml = readFileSync(corpusBlob(e.sha1), 'utf8');
-    const { gotos } = scan(irToDsl((await xmlToIr(xml)).ir).source);
+    const { gotos } = scan(irToDsl((await xmlToIr(xml)).processes).source);
     if (new Set(gotos).size !== 1 || gotos[0] !== e.placement)
       throw new Error(`${e.sha1} no longer has only ${e.placement} gotos`);
     lines.push([e.sha1, PLACEMENT_NAMES[e.placement], e.verdict]);
@@ -423,7 +423,9 @@ export async function run() {
     for (const [i, input] of all.entries()) {
       if (i % 500 === 0) process.stderr.write(`[${i}/${all.length}]\n`);
       const xml = await input.xml();
-      const { gotos, markers } = scan(irToDsl((await xmlToIr(xml)).ir).source);
+      const { gotos, markers } = scan(
+        irToDsl((await xmlToIr(xml)).processes).source,
+      );
       const degraded: Record<string, number> = {};
       for (const m of markers)
         if (m.kind === 'degraded') degraded[m.was] = (degraded[m.was] ?? 0) + 1;

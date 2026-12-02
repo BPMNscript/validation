@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
   BARE,
+  classifyDocument,
   classifyModel,
   DECIMAL,
   EVENT_BASED,
@@ -214,7 +215,9 @@ test('the helper internals give both openers one sigil and reduce a model', asyn
     canonicalExpressions({ conditionExpression: c }).conditionExpression;
   assert.equal(canonical('#{ok}'), canonical('${ok}'));
   assert.equal(canonical('${ok}')[0], '$');
-  const { ir } = await xmlToIr(`<?xml version="1.0" encoding="UTF-8"?>
+  const {
+    processes: [ir],
+  } = await xmlToIr(`<?xml version="1.0" encoding="UTF-8"?>
 <bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:camunda="http://camunda.org/schema/1.0/bpmn" id="d">
   <bpmn:process id="p" isExecutable="true">
     <bpmn:startEvent id="s"/>
@@ -284,4 +287,49 @@ test('flows that share a condition are told apart by the comparison keys, and ne
   assert.deepEqual(result(data(new Map())), [
     { matchedBy: 'ambiguous', warnings: [], print: false },
   ]);
+});
+
+test('a two-process document is classified process by process, and a lost process is one other difference', async () => {
+  const internals = await loadHelperInternals();
+  const process = (id: string, condition: string) =>
+    `<bpmn:process id="${id}" isExecutable="true">
+    <bpmn:startEvent id="${id}s"/>
+    <bpmn:exclusiveGateway id="${id}g"/>
+    <bpmn:endEvent id="${id}e"/>
+    <bpmn:endEvent id="${id}f"/>
+    <bpmn:sequenceFlow id="${id}0" sourceRef="${id}s" targetRef="${id}g"/>
+    <bpmn:sequenceFlow id="${id}1" sourceRef="${id}g" targetRef="${id}e"><bpmn:conditionExpression>\${${condition}}</bpmn:conditionExpression></bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="${id}2" sourceRef="${id}g" targetRef="${id}f"><bpmn:conditionExpression>\${not ok}</bpmn:conditionExpression></bpmn:sequenceFlow>
+  </bpmn:process>`;
+  const document = async (...processes: string[]) =>
+    (
+      await xmlToIr(
+        `<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" id="d">${processes.join('')}</bpmn:definitions>`,
+      )
+    ).processes;
+  const original = await document(process('a', 'ok'), process('b', 'ok'));
+  const rows: [string, Awaited<ReturnType<typeof document>>, unknown][] = [
+    [
+      'a condition changed in the second process',
+      await document(process('a', 'ok'), process('b', 'fine')),
+      {
+        flows: [UNCLASSIFIED],
+        gateways: [{ causes: [UNCLASSIFIED], reordered: false }],
+        other: [],
+        loops: [],
+      },
+    ],
+    [
+      'the first process lost',
+      await document(process('b', 'ok')),
+      { flows: [], gateways: [], other: ['only-a'], loops: [] },
+    ],
+  ];
+  assert.deepEqual(
+    rows.map(([title, rebuilt]) => {
+      const r = classifyDocument(original, rebuilt, [], [], internals);
+      return [title, { ...r, flows: r.flows.map((f) => f.cause) }];
+    }),
+    rows.map(([title, , expected]) => [title, expected]),
+  );
 });

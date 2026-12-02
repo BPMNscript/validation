@@ -8,9 +8,9 @@ import { after, before, test } from 'node:test';
 import {
   UnsupportedConstructError,
   xmlToIr,
-  type BpmnProcess,
+  type BpmnDocument,
 } from '../.tool/bpmnscript/packages/transform/out/index.js';
-import { compareModels } from '../.tool/bpmnscript/tests/helpers/model-equivalence.ts';
+import { compareDocuments } from '../.tool/bpmnscript/tests/helpers/model-equivalence.ts';
 import { classify } from './classify.ts';
 import { startEngine } from './engine.ts';
 import {
@@ -89,13 +89,38 @@ const CONDITIONED_ONLY = fromReview(
   '<bpmn:sequenceFlow id="small" sourceRef="review" targetRef="pay"><bpmn:conditionExpression>${amount &lt; 50}</bpmn:conditionExpression></bpmn:sequenceFlow>',
 );
 
-const COLLABORATION = definitions(`
+// Two pools, each an executable process; `orders` calls `billing` by key.
+// Only `billing` leaves a step through two conditioned flows.
+const TWO_PROCESSES = definitions(`
 <bpmn:collaboration id="c">
-  <bpmn:participant id="a" processRef="pa" />
-  <bpmn:participant id="b" processRef="pb" />
+  <bpmn:participant id="ordersPool" processRef="orders" />
+  <bpmn:participant id="billingPool" processRef="billing" />
 </bpmn:collaboration>
-<bpmn:process id="pa" isExecutable="true"><bpmn:startEvent id="s1" /></bpmn:process>
-<bpmn:process id="pb" isExecutable="true"><bpmn:startEvent id="s2" /></bpmn:process>`);
+<bpmn:process id="orders" isExecutable="true" operaton:historyTimeToLive="P1D">
+  <bpmn:startEvent id="ordered" />
+  <bpmn:sequenceFlow id="o1" sourceRef="ordered" targetRef="bill" />
+  <bpmn:callActivity id="bill" name="Bill" calledElement="billing" />
+  <bpmn:sequenceFlow id="o2" sourceRef="bill" targetRef="shipped" />
+  <bpmn:endEvent id="shipped" />
+</bpmn:process>
+<bpmn:process id="billing" isExecutable="true" operaton:historyTimeToLive="P1D">
+  <bpmn:startEvent id="invoiced" />
+  <bpmn:sequenceFlow id="b1" sourceRef="invoiced" targetRef="charge" />
+  <bpmn:userTask id="charge" name="Charge" />
+  <bpmn:sequenceFlow id="b2" sourceRef="charge" targetRef="paid">
+    <bpmn:conditionExpression>\${paid}</bpmn:conditionExpression>
+  </bpmn:sequenceFlow>
+  <bpmn:sequenceFlow id="b3" sourceRef="charge" targetRef="unpaid">
+    <bpmn:conditionExpression>\${!paid}</bpmn:conditionExpression>
+  </bpmn:sequenceFlow>
+  <bpmn:endEvent id="paid" />
+  <bpmn:endEvent id="unpaid" />
+</bpmn:process>`);
+
+const UNBOUND = (id: string) =>
+  executable(
+    `<bpmn:startEvent id="begin" /><bpmn:serviceTask id="${id}" name="Call &amp; wait" />`,
+  );
 
 let dir: string;
 before(async () => {
@@ -183,17 +208,41 @@ const rows: [string, string, Seen][] = [
     },
   ],
   [
-    'a collaboration is refused with its construct named',
-    COLLABORATION,
+    'a file of two processes compares each with its rebuild, and a tolerance in the second counts',
+    TWO_PROCESSES,
+    {
+      measurement: {
+        kind: 'compared',
+        level: 'same',
+        normalizations: [['synthesized-ids'], ['uncontrolled-flow']],
+        warned: false,
+      },
+      rebuilt: true,
+      printWarnings: 0,
+      importWarnings: {},
+      engineReadDrops: 0,
+      inventory: {
+        layoutRegenerated: false,
+        idsReplaced: 5,
+        gatewayLabelsDropped: 0,
+        labels: { original: 2, preserved: 2 },
+      },
+      noMatchAtGateway: true,
+    },
+  ],
+  [
+    'an unsupported construct is refused with its error class as the construct',
+    UNBOUND('t1'),
     {
       measurement: {
         kind: 'refused',
-        construct: 'UnsupportedCollaborationError',
-        reason: 'UnsupportedCollaborationError: N executable processes',
+        construct: 'UnsupportedServiceTaskFormError',
+        reason:
+          "UnsupportedServiceTaskFormError: service task '...' uses an unsupported execution form: no execution discriminator",
         message: [
-          "the file contains two executable processes ('pa', 'pb')",
-          'note: BPMNscript imports one process',
-          "note: 'BpmnParse.parseProcessDefinitions' deploys each of them",
+          "service task 't1' uses an unsupported execution form: no execution discriminator",
+          'note: the supported forms are a Java class, an expression, a delegate expression, an external task topic, a built-in mail or shell task with its fields, a decision reference on a business rule task, or a connector',
+          "note: their attributes are 'operaton:class' (or the deprecated 'camunda:class' alias), 'operaton:expression', 'operaton:delegateExpression', 'operaton:type=\"external\"' with 'operaton:topic', 'operaton:type=\"mail\"' or 'operaton:type=\"shell\"' with their 'operaton:field' children, 'operaton:decisionRef', and 'operaton:connector' with its 'operaton:connectorId'",
         ].join('\n'),
       },
       rebuilt: false,
@@ -239,25 +288,19 @@ test('a model that drops a setting Operaton reads is equivalent but counts the d
 });
 
 test('refusals share a reason exactly when they differ only in ids, names and counts', async () => {
-  const processes = (n: number, flag = 'isExecutable="false"') =>
+  const processes = (n: number) =>
     definitions(
       Array.from(
         { length: n },
         (_, i) =>
-          `<bpmn:process id="p${i}" ${flag}><bpmn:startEvent id="s${i}" /></bpmn:process>`,
+          `<bpmn:process id="p${i}" isExecutable="false"><bpmn:startEvent id="s${i}" /></bpmn:process>`,
       ).join('\n'),
-    );
-  const unbound = (id: string) =>
-    executable(
-      `<bpmn:startEvent id="begin" /><bpmn:serviceTask id="${id}" name="Call &amp; wait" />`,
     );
   const cases: [string, string][] = [
     ['two processes, none executable', processes(2)],
     ['four processes, none executable', processes(4)],
-    ['a collaboration', COLLABORATION],
-    ['three executable processes', processes(3, 'isExecutable="true"')],
-    ['a service task without a binding', unbound('t1')],
-    ['another service task without a binding', unbound('t2')],
+    ['a service task without a binding', UNBOUND('t1')],
+    ['another service task without a binding', UNBOUND('t2')],
   ];
   const reasons = await Promise.all(
     cases.map(async ([title, xml]) => {
@@ -270,14 +313,11 @@ test('refusals share a reason exactly when they differ only in ids, names and co
     }),
   );
   const none = `UnsupportedDocumentError: none of its N processes is marked 'isExecutable="true"'`;
-  const collaboration = 'UnsupportedCollaborationError: N executable processes';
   const service =
     "UnsupportedServiceTaskFormError: service task '...' uses an unsupported execution form: no execution discriminator";
   assert.deepEqual(reasons, [
     ['two processes, none executable', none],
     ['four processes, none executable', none],
-    ['a collaboration', collaboration],
-    ['three executable processes', collaboration],
     ['a service task without a binding', service],
     ['another service task without a binding', service],
   ]);
@@ -287,7 +327,7 @@ test('refusals share a reason exactly when they differ only in ids, names and co
 // the flow `work -> done`, the boundary `late` on `work` and its flow to
 // `done`, and the step `extra` with its two flows, which only the second model
 // has.
-async function divergentPair(): Promise<[BpmnProcess, BpmnProcess]> {
+async function divergentPair(): Promise<[BpmnDocument, BpmnDocument]> {
   const shared = (gateway: string, condition: string) => `
     <bpmn:startEvent id="begin" />
     <bpmn:sequenceFlow id="f1" sourceRef="begin" targetRef="ok" />
@@ -311,12 +351,15 @@ async function divergentPair(): Promise<[BpmnProcess, BpmnProcess]> {
     <bpmn:sequenceFlow id="f2" sourceRef="work" targetRef="extra" />
     <bpmn:task id="extra" />
     <bpmn:sequenceFlow id="f4" sourceRef="extra" targetRef="done" />`);
-  return [(await xmlToIr(original)).ir, (await xmlToIr(changed)).ir];
+  return [
+    (await xmlToIr(original)).processes,
+    (await xmlToIr(changed)).processes,
+  ];
 }
 
 test('a divergence is named by the kinds and fields that differ, without ids or values', async () => {
   const [a, b] = await divergentPair();
-  assert.deepEqual(differenceKinds(compareModels(a, b).differences, a, b), [
+  assert.deepEqual(differenceKinds(compareDocuments(a, b).differences, a, b), [
     // keyed by a gateway signature, not by the id `ok`
     'exclusiveGateway.asyncBefore',
     'only-a:boundaryEvent',
@@ -330,7 +373,7 @@ test('a divergence is named by the kinds and fields that differ, without ids or 
 
 test('a difference has a warning when its element has one, or the element a gateway, flow or boundary is keyed by', async () => {
   const [a, b] = await divergentPair();
-  const { differences } = compareModels(a, b);
+  const { differences } = compareDocuments(a, b);
   const cases: [string, string[], number][] = [
     ['no warning', [], 9],
     ['the process, which no difference is on', ['p'], 9],
@@ -346,6 +389,34 @@ test('a difference has a warning when its element has one, or the element a gate
       unwarnedDifferences(differences, a, ids),
     ]),
     cases.map(([title, , n]) => [title, n]),
+  );
+});
+
+test('a rebuild that loses a process diverges, and the loss is an unwarned process difference', async () => {
+  const original = (await xmlToIr(TWO_PROCESSES)).processes;
+  const rebuild: BpmnDocument = [original[0]];
+  const { level, differences } = compareDocuments(original, rebuild);
+  assert.deepEqual(
+    [
+      level,
+      differenceKinds(differences, original, rebuild),
+      unwarnedDifferences(differences, original, []),
+      unwarnedDifferences(differences, original, ['billing']),
+    ],
+    ['changed', ['only-a:process'], 1, 0],
+  );
+});
+
+test('a no-match split in the second process fails at the inserted gateway', async () => {
+  const [conditioned] = (await xmlToIr(CONDITIONED_ONLY)).processes;
+  const [plain] = (await xmlToIr(PLAIN)).processes;
+  const second = { ...conditioned, id: 'second' };
+  assert.deepEqual(
+    [
+      failsAtInsertedGateway([plain, second]),
+      failsAtInsertedGateway([plain, { ...plain, id: 'second' }]),
+    ],
+    [true, false],
   );
 });
 
@@ -389,7 +460,7 @@ test('only a step left through two or more conditioned flows without a default f
   const seen = await Promise.all(
     insertedGatewayRows.map(async ([title, xml]) => [
       title,
-      failsAtInsertedGateway((await xmlToIr(xml)).ir),
+      failsAtInsertedGateway((await xmlToIr(xml)).processes),
     ]),
   );
   assert.deepEqual(

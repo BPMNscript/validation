@@ -89,10 +89,40 @@ test('documents that differ only in layout, formatting and element order share a
     if (reversed) parts.reverse();
     return `<?xml version="1.0"?>\n\n<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" targetNamespace="x"><bpmn:process id="p" ${EXE}>${parts.join('')}</bpmn:process>${extra}</bpmn:definitions>`;
   };
-  const key = async (xml: string) => structuralKey((await xmlToIr(xml)).ir);
+  const key = async (xml: string) =>
+    structuralKey((await xmlToIr(xml)).processes);
   const plain = await key(model('Work'));
   const diagram =
     '<bpmndi:BPMNDiagram id="d"><bpmndi:BPMNPlane id="pl" bpmnElement="p"/></bpmndi:BPMNDiagram>';
   assert.equal(await key(model('Work', true, diagram)), plain);
   assert.notEqual(await key(model('Other')), plain);
+});
+
+test('two-process documents share a structural key exactly when every process does, in any order', async () => {
+  const proc = (id: string, task: string) =>
+    `<bpmn:process id="${id}" ${EXE}><bpmn:startEvent id="${id}s"/><bpmn:task id="${id}t" name="${task}"/><bpmn:sequenceFlow id="${id}f" sourceRef="${id}s" targetRef="${id}t"/></bpmn:process>`;
+  const file = (...processes: string[]) =>
+    `<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" targetNamespace="x">${processes.join('')}</bpmn:definitions>`;
+  const key = async (xml: string) =>
+    structuralKey((await xmlToIr(xml)).processes);
+  const base = await key(file(proc('a', 'Work'), proc('b', 'Bill')));
+  const rows: [string, string, boolean][] = [
+    [
+      'the processes in the other order',
+      file(proc('b', 'Bill'), proc('a', 'Work')),
+      true,
+    ],
+    [
+      'the second process renamed a task',
+      file(proc('a', 'Work'), proc('b', 'Pay')),
+      false,
+    ],
+    ['the second process left out', file(proc('a', 'Work')), false],
+  ];
+  assert.deepEqual(
+    await Promise.all(
+      rows.map(async ([title, xml]) => [title, (await key(xml)) === base]),
+    ),
+    rows.map(([title, , same]) => [title, same]),
+  );
 });

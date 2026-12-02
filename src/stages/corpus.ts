@@ -159,7 +159,7 @@ async function structure(
 ): Promise<string | null> {
   if (row.construct !== undefined) return null;
   if (row.category === 'TOOL_ERROR' && row.step === 'import') return null;
-  return structuralKey((await xmlToIr(xml)).ir);
+  return structuralKey((await xmlToIr(xml)).processes);
 }
 
 export async function run(ctx: { engine?: Engine; args: string[] }) {
