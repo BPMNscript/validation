@@ -214,11 +214,12 @@ for (const [title, xml, expected] of rows) {
 
 test('a model that drops a setting Operaton reads is equivalent but counts the drop', async () => {
   const listener = executable(`
-  <bpmn:extensionElements>
-    <operaton:executionListener event="start" expression="\${log}" />
-  </bpmn:extensionElements>
   <bpmn:startEvent id="begin" />
-  <bpmn:sequenceFlow id="f1" sourceRef="begin" targetRef="done" />
+  <bpmn:sequenceFlow id="f1" sourceRef="begin" targetRef="done">
+    <bpmn:extensionElements>
+      <operaton:executionListener expression="\${log}" />
+    </bpmn:extensionElements>
+  </bpmn:sequenceFlow>
   <bpmn:endEvent id="done" />`);
   const control = executable(`
   <bpmn:startEvent id="begin" />

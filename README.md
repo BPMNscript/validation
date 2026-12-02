@@ -90,7 +90,7 @@ Bookkeeping never makes a row an exception.
 A `DIVERGENT` row falls on exactly one of three lines of the report: every remaining difference is on an element with a warning, some difference is on an element without one, or the row carries a warning that is not matched to elements (a generated program records only whether it was warned).
 (viii) does not apply when Operaton runs the step as its own scope and the inserted fork carries a condition.
 The helper's `evaluatesInOwnScope` lists every such case, for example input or output parameters, an end listener, a loop, a boundary event, a sub-process or a call activity.
-It also does not apply to a script task or an expression service task when the process has an error event sub-process or an error boundary event anywhere, because those steps call the next flow inside their error propagation and a condition that throws then reaches the catcher.
+It also does not apply, again only for a fork that carries a condition, to a script task or an expression service task when the process has an error event sub-process or an error boundary event anywhere, because those steps call the next flow inside their error propagation and a condition that throws then reaches the catcher.
 A run where no condition holds fails with an error naming the inserted gateway instead of the step, and the reports count those rows on their own line.
 That line covers a step that leaves through two or more flows, all conditioned, and no default, since a single conditioned flow gets no gateway.
 The stage runner refuses to start when this list and the helper's list disagree.
