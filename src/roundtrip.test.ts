@@ -86,7 +86,7 @@ const fromReview = (routes: string, attrs = ''): string =>
   <bpmn:endEvent id="paid" />`);
 
 const CONDITIONED_ONLY = fromReview(
-  '<bpmn:sequenceFlow id="small" sourceRef="review" targetRef="pay"><bpmn:conditionExpression>${amount &lt; 50}</bpmn:conditionExpression></bpmn:sequenceFlow>',
+  '<bpmn:sequenceFlow id="small" sourceRef="review" targetRef="pay"><bpmn:conditionExpression>${rush}</bpmn:conditionExpression></bpmn:sequenceFlow>',
 );
 
 // Two pools, each an executable process; `orders` calls `billing` by key.
@@ -111,7 +111,7 @@ const TWO_PROCESSES = definitions(`
     <bpmn:conditionExpression>\${paid}</bpmn:conditionExpression>
   </bpmn:sequenceFlow>
   <bpmn:sequenceFlow id="b3" sourceRef="charge" targetRef="unpaid">
-    <bpmn:conditionExpression>\${!paid}</bpmn:conditionExpression>
+    <bpmn:conditionExpression>\${credit}</bpmn:conditionExpression>
   </bpmn:sequenceFlow>
   <bpmn:endEvent id="paid" />
   <bpmn:endEvent id="unpaid" />
@@ -507,7 +507,7 @@ test('a no-match split in the second process fails at the inserted gateway', asy
 });
 
 const SMALL_COND =
-  '<bpmn:sequenceFlow id="small" sourceRef="review" targetRef="pay"><bpmn:conditionExpression>${amount &lt; 50}</bpmn:conditionExpression></bpmn:sequenceFlow>';
+  '<bpmn:sequenceFlow id="small" sourceRef="review" targetRef="pay"><bpmn:conditionExpression>${rush}</bpmn:conditionExpression></bpmn:sequenceFlow>';
 const SMALL_PLAIN =
   '<bpmn:sequenceFlow id="small" sourceRef="review" targetRef="pay" />';
 
