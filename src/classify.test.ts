@@ -56,10 +56,23 @@ const rows: [string, Measurement, Category, string[]][] = [
     ['gateway-names', 'default-history-time-to-live'],
   ],
   [
-    'a dangling error reference is the named exception (xi)',
-    compared('canonical', [['dangling-error-reference']]),
+    'expression spellings, an unconditioned last route and a dangling error reference are bookkeeping (v, ix, xi)',
+    compared('canonical', [
+      ['expression-parse-trees'],
+      ['unconditioned-last-route'],
+      ['dangling-error-reference'],
+    ]),
+    'EQUIVALENT',
+    [],
+  ],
+  [
+    'bookkeeping v, ix and xi next to an exception names only the exception',
+    compared('canonical', [
+      ['expression-parse-trees', 'unconditioned-last-route'],
+      ['dangling-error-reference', 'gateway-names'],
+    ]),
     'EQUIVALENT_BY_EXCEPTION',
-    ['dangling-error-reference'],
+    ['gateway-names'],
   ],
   [
     'a name the export derives from the id is the named exception (xii)',

@@ -28,8 +28,9 @@ type Numeral =
 /**
  * Normalization name -> tolerance numeral, in the order of the pinned helper's
  * `NORMALIZATIONS`. Only a real exception (`exception: true`) makes a pair
- * EQUIVALENT_BY_EXCEPTION; the bookkeeping normalizations (id synthesis, element
- * order) are not a deviation from the original.
+ * EQUIVALENT_BY_EXCEPTION. The bookkeeping normalizations (id synthesis, element
+ * order, expression spelling, an unconditioned last route, a dangling error
+ * reference) equate spellings Operaton executes identically.
  */
 export const TOLERANCES: Record<
   string,
@@ -39,13 +40,13 @@ export const TOLERANCES: Record<
   'gateway-names': { numeral: 'ii', exception: true },
   'pass-through-gateways': { numeral: 'iii', exception: true },
   'element-order': { numeral: 'iv', exception: false },
-  'expression-parse-trees': { numeral: 'v', exception: true },
+  'expression-parse-trees': { numeral: 'v', exception: false },
   'default-history-time-to-live': { numeral: 'vi', exception: true },
   'implicit-end': { numeral: 'vii', exception: true },
   'uncontrolled-flow': { numeral: 'viii', exception: true },
-  'unconditioned-last-route': { numeral: 'ix', exception: true },
+  'unconditioned-last-route': { numeral: 'ix', exception: false },
   'nested-forks': { numeral: 'x', exception: true },
-  'dangling-error-reference': { numeral: 'xi', exception: true },
+  'dangling-error-reference': { numeral: 'xi', exception: false },
   'derived-name': { numeral: 'xii', exception: true },
 };
 

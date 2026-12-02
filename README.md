@@ -48,8 +48,8 @@ A file with several processes is compared process by process with the helper's `
 The file's level is the worst level over its pairs, and a process missing from either side makes the file differ.
 The helper reports facts, and `src/classify.ts` turns them into exactly one category per row:
 
-- `EQUIVALENT`: the models match, at most after bookkeeping such as minted ids or element order.
-- `EQUIVALENT_BY_EXCEPTION`: they match after one or more of the tolerances below, and the row names which.
+- `EQUIVALENT`: Operaton runs the rebuild exactly as the original, and nothing it exposes differs except identifiers the tool generates.
+- `EQUIVALENT_BY_EXCEPTION`: the token flow is the same, but something the engine can observe differs, such as an added or removed gateway in the history, a name or an engine setting. A named tolerance covers it, and the row names which.
 - `DIVERGENT`: the models still differ after every tolerance, or they match but the import dropped something Operaton reads (see Pass rate).
 - `OUT_OF_SCOPE`: BPMNscript refused the model and named the construct it can't express.
 - `TOOL_ERROR`: the CLI crashed, timed out, or wrote something it couldn't read back, or the models match but the rebuild does not deploy (step `deploy`).
@@ -85,16 +85,20 @@ The rate over distinct files (SHA-1) is the headline figure, since the rate over
 | (ii)   | gateway names                | a gateway's label                                                                                                     |
 | (iii)  | pass-through gateways        | a gateway with one way in and one way out                                                                             |
 | (iv)   | element order                | the order elements are listed in (bookkeeping)                                                                        |
-| (v)    | expression parse trees       | an expression rewritten to an equivalent form, such as `#{...}` written back as `${...}`                              |
+| (v)    | expression parse trees       | an expression rewritten to an equivalent form, such as `#{...}` written back as `${...}` (bookkeeping)                |
 | (vi)   | default history time to live | `P30D` where the original sets none                                                                                   |
 | (vii)  | implicit end                 | an unnamed end event after a step with no outgoing flow                                                               |
 | (viii) | uncontrolled flow            | an explicit gateway where flows entered or left a step directly, unless the step's own scope evaluates the conditions |
-| (ix)   | unconditioned last route     | the last route of an exclusive split marked as the default                                                            |
+| (ix)   | unconditioned last route     | the last route of an exclusive split marked as the default (bookkeeping)                                              |
 | (x)    | nested forks                 | one flat parallel fork instead of two nested ones                                                                     |
-| (xi)   | dangling error reference     | a declared `bpmn:error` without a message whose code equals an `errorRef` that resolved to no root                    |
+| (xi)   | dangling error reference     | a declared `bpmn:error` without a message whose code equals an `errorRef` that resolved to no root (bookkeeping)      |
 | (xii)  | derived name                 | the name the compiler derives from the id on a process or activity the original leaves unnamed                        |
 
 Bookkeeping never makes a row an exception.
+Besides (i) and (iv), three tolerances are bookkeeping because each only equates spellings that Operaton executes identically, with nothing observable differing.
+(v) compares JUEL expressions by parse tree, so `${}` and `#{}`, `a and b` and `a && b`, and spacing do not matter.
+(ix) treats the trailing unconditioned flow of an exclusive gateway as its default, which Operaton selects the same way and with the same history.
+(xi) declares a `bpmn:error` for an `errorRef` that resolves to nothing, and Operaton already uses the reference text as the error code.
 A `DIVERGENT` row falls on exactly one of three lines of the report: every remaining difference is on an element with a warning, some difference is on an element without one, or the row carries a warning that is not matched to elements (a generated program records only whether its import or print warned).
 (viii) does not apply when Operaton runs the step as its own scope and the inserted fork carries a condition.
 The helper's `evaluatesInOwnScope` lists every such case, for example input or output parameters, an end listener, a loop, a boundary event, a sub-process or a call activity.

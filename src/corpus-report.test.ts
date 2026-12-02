@@ -59,13 +59,10 @@ test('the three levels count copies, contents and structural groups, split group
     exceptions: {
       'gateway-names': { raw: 4, sha1: 1, structural: 1 },
       'pass-through-gateways': zero,
-      'expression-parse-trees': zero,
       'default-history-time-to-live': zero,
       'implicit-end': zero,
       'uncontrolled-flow': zero,
-      'unconditioned-last-route': zero,
       'nested-forks': zero,
-      'dangling-error-reference': zero,
       'derived-name': zero,
     },
     noMatchAtGateway: zero,
