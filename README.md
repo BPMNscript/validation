@@ -52,11 +52,13 @@ The helper reports facts, and `src/classify.ts` turns them into exactly one cate
 - `EQUIVALENT_BY_EXCEPTION`: they match after one or more of the tolerances below, and the row names which.
 - `DIVERGENT`: the models still differ after every tolerance.
 - `OUT_OF_SCOPE`: BPMNscript refused the model and named the construct it can't express.
-- `TOOL_ERROR`: the CLI crashed, timed out, or wrote something it couldn't read back, or the models match but the engine refuses the rebuild although it deploys the original (step `deploy`).
+- `TOOL_ERROR`: the CLI crashed, timed out, or wrote something it couldn't read back, or the models match but the rebuild does not deploy (step `deploy`).
 - `INVALID_INPUT`: the input isn't part of the population, for example an original Operaton refuses to deploy.
 
 The stages marked "Engine" deploy both the original and the rebuild to Operaton, then delete them again.
 An original the engine refuses is `INVALID_INPUT`, and whether the rebuild deploys is recorded beside the category.
+A rebuild deploys when the engine accepts it and it yields at least as many process definitions as the original, so a rebuild that loses an executable process does not deploy.
+The `miwg` stage records the original's deployment without making it a gate, because 21 of the 22 reference models deploy no process definition as published.
 Operaton reads the file behind a script's `classpath://` or `deployment://` path only when the script first runs, so the original and the rebuild deploy without it.
 Any engine error other than a refusal of the document stops the stage.
 
@@ -67,10 +69,17 @@ Every round-trip report states two rates over the rows outside `INVALID_INPUT`:
 - The pass rate is the share of rows that are `EQUIVALENT` or `EQUIVALENT_BY_EXCEPTION`.
 - The strict pass rate is the share of rows that pass and also lost nothing Operaton reads, over the same rows.
   The importer marks each warning that reports a drop of content the engine reads when it deploys or runs the original, and `engineReadDrops` counts them per row.
+  Content the engine reads is what Operaton's `BpmnParse` reads on deployment or its runtime reads when the process runs.
+  The importer leaves dropped labels and documentation unmarked, and marks a dropped `operaton:properties` block only on a step bound with `operaton:type="external"`, the one place `BpmnParse` reads it.
+  The strict count covers exactly the drops the importer marks this way.
   A strict pass is a pass with `engineReadDrops` 0.
   A row that never reached a successful import has no count and is no pass.
 
+Both rates include tolerance (vi): the rebuild sets `historyTimeToLive` to `P30D` on a process that sets none.
+The engine runs with `enforceHistoryTimeToLive` off (see Pins), so it deploys the original either way.
+
 The corpus report gives both rates for every frame copy and for every distinct file.
+The rate over distinct files (SHA-1) is the headline figure, since the rate over copies (raw) counts a file once for every repository that copied it.
 It gives no structural rate, because the files of a structural group can differ in their warnings.
 
 ## Tolerances
@@ -90,7 +99,7 @@ It gives no structural rate, because the files of a structural group can differ 
 | (xi)   | dangling error reference     | a declared `bpmn:error` without a message whose code equals an `errorRef` that resolved to no root                    |
 
 Bookkeeping never makes a row an exception.
-A `DIVERGENT` row falls on exactly one of three lines of the report: every remaining difference is on an element with a warning, some difference is on an element without one, or the row carries a warning that is not matched to elements (a generated program records only whether it was warned).
+A `DIVERGENT` row falls on exactly one of three lines of the report: every remaining difference is on an element with a warning, some difference is on an element without one, or the row carries a warning that is not matched to elements (a generated program records only whether its import or print warned).
 (viii) does not apply when Operaton runs the step as its own scope and the inserted fork carries a condition.
 The helper's `evaluatesInOwnScope` lists every such case, for example input or output parameters, an end listener, a loop, a boundary event, a sub-process or a call activity.
 It also does not apply, again only for a fork that carries a condition, to a script task or an expression service task when the process has an error event sub-process or an error boundary event anywhere, because those steps call the next flow inside their error propagation and a condition that throws then reaches the catcher.
@@ -132,14 +141,15 @@ npm run analysis -- conditions --out <dir>
 ## Pins
 
 - `tool.json`: the BPMNscript commit and tag.
-  The tag is null for an untagged commit, and `BPMNSCRIPT_REPO` makes `npm run tool` clone from a local checkout instead of `repo`.
+  The tag is null for an untagged commit.
+  `npm run tool` clones from `BPMNSCRIPT_REPO` when it is set, else from a `bpmnscript` checkout beside this repository's main working tree when that holds the pinned commit, else from `repo`.
 - `engine/Dockerfile`: the Operaton image by digest, plus the three mail libraries it needs, with checksums.
 - `src/fetch.ts`: the commits of the MIWG suite and the Operaton and Camunda 7 repositories.
 - `src/frame.ts`: the corpus frame by DOI and checksum.
 
 The engine runs with `enforceHistoryTimeToLive` and the job executor switched off, so a model without a history time to live still deploys and no timer fires during a check.
 The image registers Operaton's Connect plug-in, so a step bound by a connector deploys.
-No connector implementation is installed, which a check that only deploys does not need.
+It ships no connector implementation such as the HTTP connector, which a check that only deploys does not need.
 
 ## Results
 
@@ -147,6 +157,7 @@ Each stage writes three files:
 
 - `results.jsonl`: one row per model, sorted by key.
   Every row whose import succeeded records `engineReadDrops`.
+  A round-tripped row of an engine stage records how many process definitions the original deployed in `originalDefinitions`, and how many the rebuild deployed in `rebuildDefinitions` when there is one.
   A `DIVERGENT` row lists what differs in `differenceKinds`, and in `unwarnedDifferences` how many of those differences are on an element without a warning (see `unwarnedDifferences` in `src/roundtrip.ts`).
 - `run.json`: the pins, the engine settings, and the commit of this repository.
 - `report.md`: the tables.

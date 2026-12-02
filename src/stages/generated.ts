@@ -17,7 +17,8 @@ const ORDERINGS = {
 } as const;
 type Ordering = keyof typeof ORDERINGS;
 
-const DEFAULT_SEEDS = '1-2000';
+/** The seed range a run without `--seeds` covers; the README states it. */
+export const DEFAULT_SEEDS = '1-2000';
 
 /** One line of the fuzz suite's `results.jsonl`, as far as this stage reads it. */
 export type FuzzRow = {
@@ -47,18 +48,11 @@ function measure(r: FuzzRow): Measurement {
     case 'dsl-invalid':
       return { kind: 'tool-error', step: o.cls, message: o.symptom };
     case 'silent-change':
-      return {
-        kind: 'compared',
-        level: 'changed',
-        normalizations: [],
-        warned: false,
-      };
     case 'warned-restructuring':
       return {
         kind: 'compared',
         level: 'changed',
         normalizations: [],
-        warned: true,
       };
     case 'clean':
       if (!o.comparison)
@@ -67,7 +61,6 @@ function measure(r: FuzzRow): Measurement {
         kind: 'compared',
         level: o.comparison,
         normalizations: o.normalizations ?? [],
-        warned: o.printWarningCategories.length > 0,
       };
     default:
       throw new Error(`unknown fuzz class ${o.cls} (seed ${r.seed})`);

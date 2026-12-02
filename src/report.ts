@@ -17,34 +17,34 @@ export const tolerance = (name: string): string =>
  */
 export const NO_MATCH = `${tolerance('uncontrolled-flow')}, engine error at the inserted gateway`;
 
+const ALL_WARNED = 'DIVERGENT, every difference has a warning';
+const SOME_UNWARNED = 'DIVERGENT, some difference has no warning';
+const UNMATCHED = 'DIVERGENT, warned, not matched to elements';
+
 /**
- * Divergent rows split by whether every remaining difference is on an element
- * with a warning (see `unwarnedDifferences` in `roundtrip.ts`). Rows without
- * per-element data (generated programs) fall back to `warned`: a row with no
- * warning at all has a difference without one. The three lines cover every
- * divergent row exactly once.
+ * The line of the divergence split a row falls on, by whether every remaining
+ * difference is on an element with a warning (see `unwarnedDifferences` in
+ * `roundtrip.ts`). Rows without per-element data (generated programs) fall
+ * back to `warned`. A divergent row with neither field cannot be placed, so
+ * it stops the report instead of landing on a line by default.
  */
+function divergenceLine(r: Row): string | undefined {
+  if (r.category !== 'DIVERGENT') return undefined;
+  if (typeof r.unwarnedDifferences === 'number')
+    return r.unwarnedDifferences === 0 ? ALL_WARNED : SOME_UNWARNED;
+  if (r.warned === true) return UNMATCHED;
+  if (r.warned === false) return SOME_UNWARNED;
+  throw new Error(
+    `DIVERGENT row ${r.key} records neither unwarnedDifferences nor warned`,
+  );
+}
+
+/** The divergence split; every divergent row falls on exactly one line. */
 export const WARNED_DIVERGENCE: [string, (r: Row) => boolean][] = [
-  [
-    'DIVERGENT, every difference has a warning',
-    (r) => r.category === 'DIVERGENT' && r.unwarnedDifferences === 0,
-  ],
-  [
-    'DIVERGENT, some difference has no warning',
-    (r) =>
-      r.category === 'DIVERGENT' &&
-      (r.unwarnedDifferences === undefined
-        ? r.warned === false
-        : Number(r.unwarnedDifferences) > 0),
-  ],
-  [
-    'DIVERGENT, warned, not matched to elements',
-    (r) =>
-      r.category === 'DIVERGENT' &&
-      r.unwarnedDifferences === undefined &&
-      r.warned !== false,
-  ],
-];
+  ALL_WARNED,
+  SOME_UNWARNED,
+  UNMATCHED,
+].map((line) => [line, (r: Row) => divergenceLine(r) === line]);
 
 /**
  * The two rates a report states over the rows outside `INVALID_INPUT`. A pass is an

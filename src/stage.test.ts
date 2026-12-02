@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { NORMALIZATIONS } from '../.tool/bpmnscript/tests/helpers/model-equivalence.ts';
 import { sharedTables, type Row } from './report.ts';
-import { toRow, type FuzzRow } from './stages/generated.ts';
+import { DEFAULT_SEEDS, toRow, type FuzzRow } from './stages/generated.ts';
 import { toleranceDrift } from './stage.ts';
 
 test('the shared report tables count every category and name each exception with its numeral', () => {
@@ -27,7 +28,6 @@ test('the shared report tables count every category and name each exception with
     { key: 'f', category: 'DIVERGENT', exceptions: [], unwarnedDifferences: 3 },
     { key: 'g', category: 'DIVERGENT', exceptions: [], warned: false },
     { key: 'h', category: 'DIVERGENT', exceptions: [], warned: true },
-    { key: 'i', category: 'DIVERGENT', exceptions: [] },
     { key: 'j', category: 'INVALID_INPUT', exceptions: [] },
   ];
   assert.equal(
@@ -37,16 +37,16 @@ test('the shared report tables count every category and name each exception with
       '| --- | ---: |',
       '| EQUIVALENT | 2 |',
       '| EQUIVALENT_BY_EXCEPTION | 2 |',
-      '| DIVERGENT | 5 |',
+      '| DIVERGENT | 4 |',
       '| OUT_OF_SCOPE | 1 |',
       '| TOOL_ERROR | 0 |',
       '| INVALID_INPUT | 1 |',
-      '| Total | 11 |',
+      '| Total | 10 |',
       '',
       '| Pass rate | Count |',
       '| --- | ---: |',
-      '| pass: equivalent | 4 (40.0%) |',
-      '| strict pass: nothing dropped that Operaton reads | 2 (20.0%) |',
+      '| pass: equivalent | 4 (44.4%) |',
+      '| strict pass: nothing dropped that Operaton reads | 2 (22.2%) |',
       '',
       '| Exception | Count |',
       '| --- | ---: |',
@@ -65,54 +65,77 @@ test('the shared report tables count every category and name each exception with
       '| --- | ---: |',
       '| DIVERGENT, every difference has a warning | 1 |',
       '| DIVERGENT, some difference has no warning | 2 |',
-      '| DIVERGENT, warned, not matched to elements | 2 |',
+      '| DIVERGENT, warned, not matched to elements | 1 |',
       '',
     ].join('\n'),
   );
 });
 
-test('a generated row records whether its outcome carried any warning', () => {
-  const outcome = (printWarningCategories: string[], imported: string[]) =>
-    ({
-      seed: 1,
-      valid: true,
-      outcome: {
-        cls: 'clean',
-        symptom: 'clean',
-        comparison: 'changed',
-        printWarningCategories,
-        importWarningCategories: imported,
-      },
-    }) satisfies FuzzRow;
-  assert.deepEqual(
-    [
-      outcome([], []),
-      outcome(['rewritten'], []),
-      outcome([], ['extensionAttribute']),
-    ].map((r) => toRow('document', r).warned),
-    [false, true, true],
+test('a divergent row that records neither per-element data nor whether it was warned stops the report', () => {
+  assert.throws(
+    () => sharedTables([{ key: 'i', category: 'DIVERGENT', exceptions: [] }]),
+    /DIVERGENT row i records neither unwarnedDifferences nor warned/,
   );
-  assert.equal(toRow('document', { seed: 2, valid: false }).warned, undefined);
 });
 
-test('a generated row carries the engine-read drops of its outcome, absent when the first import did not succeed', () => {
-  const clean = (drops?: number) =>
-    toRow('document', {
-      seed: 1,
-      valid: true,
-      outcome: {
-        cls: 'clean',
-        symptom: 'clean',
-        comparison: 'same',
-        printWarningCategories: [],
-        importWarningCategories: [],
-        engineReadDrops: drops,
-      },
-    });
-  const invalid = toRow('document', { seed: 2, valid: false });
+const fuzzRow = (
+  printWarningCategories: string[],
+  importWarningCategories: string[],
+  engineReadDrops?: number,
+): FuzzRow => ({
+  seed: 1,
+  valid: true,
+  outcome: {
+    cls: 'clean',
+    symptom: 'clean',
+    comparison: 'same',
+    printWarningCategories,
+    importWarningCategories,
+    engineReadDrops,
+  },
+});
+
+const toRowCases: [string, FuzzRow, Record<string, unknown>][] = [
+  [
+    'no warning and no drop',
+    fuzzRow([], [], 0),
+    { warned: false, engineReadDrops: 0 },
+  ],
+  [
+    'a print warning counts as warned',
+    fuzzRow(['rewritten'], [], 3),
+    { warned: true, engineReadDrops: 3 },
+  ],
+  [
+    'an import warning counts as warned',
+    fuzzRow([], ['extensionAttribute']),
+    { warned: true, engineReadDrops: undefined },
+  ],
+  [
+    'an invalid program records neither',
+    { seed: 2, valid: false },
+    { warned: undefined, engineReadDrops: undefined },
+  ],
+];
+
+test('a generated row records whether its print or import warned and the engine-read drops of a successful first import', () => {
   assert.deepEqual(
-    [clean(0), clean(3), clean(), invalid].map((r) => r.engineReadDrops),
-    [0, 3, undefined, undefined],
+    toRowCases.map(([title, r]) => {
+      const row = toRow('document', r);
+      return [
+        title,
+        { warned: row.warned, engineReadDrops: row.engineReadDrops },
+      ];
+    }),
+    toRowCases.map(([title, , expected]) => [title, expected]),
+  );
+});
+
+test('the README states the seed range the generated stage runs by default', () => {
+  const [first, last] = DEFAULT_SEEDS.split('-');
+  assert.match(
+    readFileSync(new URL('../README.md', import.meta.url), 'utf8'),
+    new RegExp(`seeds ${first} to ${last}\\b`),
   );
 });
 

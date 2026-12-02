@@ -105,7 +105,7 @@ async function pinned(
   });
 }
 
-/** Gate on the engine, then round-trip and deploy the rebuild; the rebuild never changes the verdict. */
+/** Gate on the engine, then round-trip and deploy the rebuild. */
 async function measure(
   engine: Engine,
   { key, set }: Source,
@@ -126,7 +126,7 @@ async function measure(
     key,
     set,
     deploysAsWritten: true,
-    ...(await roundTripRow(engine, input.xml, `${key} rebuilt`)),
+    ...(await roundTripRow(engine, input.xml, `${key} rebuilt`, written)),
   };
 }
 

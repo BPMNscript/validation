@@ -12,7 +12,7 @@ import {
 } from '../.tool/bpmnscript/packages/transform/out/index.js';
 import { compareDocuments } from '../.tool/bpmnscript/tests/helpers/model-equivalence.ts';
 import { classify } from './classify.ts';
-import { startEngine } from './engine.ts';
+import { deploy, startEngine, type Deployment } from './engine.ts';
 import {
   differenceKinds,
   failsAtInsertedGateway,
@@ -139,7 +139,6 @@ const rows: [string, string, Seen][] = [
         kind: 'compared',
         level: 'same',
         normalizations: [['synthesized-ids']],
-        warned: false,
       },
       rebuilt: true,
       printWarnings: 0,
@@ -166,7 +165,6 @@ const rows: [string, string, Seen][] = [
           ['gateway-names'],
           ['element-order'],
         ],
-        warned: true,
       },
       rebuilt: true,
       printWarnings: 1,
@@ -192,7 +190,6 @@ const rows: [string, string, Seen][] = [
           ['element-order'],
           ['uncontrolled-flow'],
         ],
-        warned: false,
       },
       rebuilt: true,
       printWarnings: 0,
@@ -215,7 +212,6 @@ const rows: [string, string, Seen][] = [
         kind: 'compared',
         level: 'same',
         normalizations: [['synthesized-ids'], ['uncontrolled-flow']],
-        warned: false,
       },
       rebuilt: true,
       printWarnings: 0,
@@ -469,32 +465,120 @@ test('only a step left through two or more conditioned flows without a default f
   );
 });
 
-test('an equivalent round trip whose rebuild the engine refuses is a tool error at deploy', async () => {
-  const refusal = 'ENGINE-09003 Unknown property used in expression';
+const REFUSAL = 'ENGINE-09003 Unknown property used in expression';
+
+// What a stub engine answers to the rebuild's deployment: a refusal, or a
+// deployment of that many process definitions.
+const deployCases: [
+  string,
+  { refused: true } | { definitions: number },
+  Deployment,
+  Record<string, unknown>,
+][] = [
+  [
+    'a rebuild the engine refuses is a tool error at deploy',
+    { refused: true },
+    { deployed: true, definitions: 1 },
+    {
+      category: 'TOOL_ERROR',
+      step: 'deploy',
+      message: REFUSAL,
+      rebuildDeploys: false,
+      rebuildError: REFUSAL,
+      originalDefinitions: 1,
+      rebuildDefinitions: 0,
+    },
+  ],
+  [
+    'a rebuild that deploys fewer process definitions than the original is a tool error at deploy',
+    { definitions: 1 },
+    { deployed: true, definitions: 2 },
+    {
+      category: 'TOOL_ERROR',
+      step: 'deploy',
+      message: "deployed 1 of the original's 2 process definitions",
+      rebuildDeploys: false,
+      rebuildError: "deployed 1 of the original's 2 process definitions",
+      originalDefinitions: 2,
+      rebuildDefinitions: 1,
+    },
+  ],
+  [
+    'a rebuild that deploys as many process definitions as the original deploys',
+    { definitions: 1 },
+    { deployed: true, definitions: 1 },
+    {
+      category: 'EQUIVALENT',
+      step: undefined,
+      message: undefined,
+      rebuildDeploys: true,
+      rebuildError: undefined,
+      originalDefinitions: 1,
+      rebuildDefinitions: 1,
+    },
+  ],
+  [
+    'an original that deploys no process definition leaves the rebuild ungated',
+    { definitions: 1 },
+    {
+      deployed: false,
+      definitions: 0,
+      error: 'deployed no process definition',
+    },
+    {
+      category: 'EQUIVALENT',
+      step: undefined,
+      message: undefined,
+      rebuildDeploys: true,
+      rebuildError: undefined,
+      originalDefinitions: 0,
+      rebuildDefinitions: 1,
+    },
+  ],
+];
+
+test('whether an equivalent rebuild deploys counts its process definitions against the original', async () => {
+  let answer: (typeof deployCases)[number][1] = { refused: true };
   const server = createServer((req, res) => {
-    res.writeHead(500, { 'content-type': 'application/json' });
+    res.writeHead(
+      req.method === 'DELETE' ? 204 : 'refused' in answer ? 500 : 200,
+      { 'content-type': 'application/json' },
+    );
+    if (req.method === 'DELETE') return void res.end();
     res.end(
-      JSON.stringify({ type: 'ProcessEngineException', message: refusal }),
+      JSON.stringify(
+        'refused' in answer
+          ? { type: 'ProcessEngineException', message: REFUSAL }
+          : {
+              id: 'd',
+              deployedProcessDefinitions: Object.fromEntries(
+                Array.from({ length: answer.definitions }, (_, i) => [
+                  `p${i}`,
+                  {},
+                ]),
+              ),
+            },
+      ),
     );
   });
   await new Promise<void>((ok) => server.listen(0, '127.0.0.1', ok));
   const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+  const engine = { url, version: 'stub', stop: async () => {} };
   try {
-    const row = await roundTripRow(
-      { url, version: 'stub', stop: async () => {} },
-      PLAIN,
-      'plain',
-    );
+    const seen = [];
+    for (const [title, rebuild, original, expected] of deployCases) {
+      answer = rebuild;
+      const row = await roundTripRow(engine, PLAIN, 'plain', original);
+      seen.push([
+        title,
+        Object.fromEntries(
+          Object.keys(expected).map((k) => [k, row[k as keyof typeof row]]),
+        ),
+      ]);
+    }
     assert.deepEqual(
-      [
-        row.category,
-        row.exceptions,
-        row.step,
-        row.message,
-        row.rebuildDeploys,
-        row.rebuildError,
-      ],
-      ['TOOL_ERROR', [], 'deploy', refusal, false, refusal],
+      seen,
+      deployCases.map(([title, , , expected]) => [title, expected]),
     );
   } finally {
     server.close();
@@ -529,34 +613,6 @@ const CONNECTOR = executable(`
   <bpmn:sequenceFlow id="f2" sourceRef="call" targetRef="done" />
   <bpmn:endEvent id="done" />`);
 
-test('a connector-bound model round-trips equivalent and drops nothing Operaton reads', async () => {
-  const r = await roundTrip(CONNECTOR, await mkdtemp(join(dir, 'doc-')));
-  assert.deepEqual(
-    [r.measurement.kind, r.engineReadDrops, r.importWarnings, r.printWarnings],
-    ['compared', 0, {}, 0],
-  );
-  const verdict = classify(r.measurement);
-  assert.deepEqual([verdict.category, verdict.exceptions], ['EQUIVALENT', []]);
-});
-
-// Needs Docker: BPMNSCRIPT_ENGINE=1 npm test
-test(
-  'the rebuild of a connector-bound model deploys on the engine image',
-  { skip: process.env.BPMNSCRIPT_ENGINE === undefined },
-  async () => {
-    const engine = await startEngine();
-    try {
-      const row = await roundTripRow(engine, CONNECTOR, 'connector');
-      assert.deepEqual(
-        [row.category, row.engineReadDrops, row.rebuildDeploys],
-        ['EQUIVALENT', 0, true],
-      );
-    } finally {
-      await engine.stop();
-    }
-  },
-);
-
 const SAGA = executable(`
   <bpmn:startEvent id="begin" />
   <bpmn:sequenceFlow id="f1" sourceRef="begin" targetRef="book" />
@@ -565,40 +621,13 @@ const SAGA = executable(`
     <bpmn:compensateEventDefinition id="undoBookDef" />
   </bpmn:boundaryEvent>
   <bpmn:serviceTask id="cancel" name="Cancel" isForCompensation="true" operaton:expression="\${true}" />
-  <bpmn:association id="assoc" associationDirection="One" sourceRef="undoBook" targetRef="cancel" />
   <bpmn:sequenceFlow id="f2" sourceRef="book" targetRef="fail" />
   <bpmn:intermediateThrowEvent id="fail">
     <bpmn:compensateEventDefinition id="failDef" activityRef="book" />
   </bpmn:intermediateThrowEvent>
   <bpmn:sequenceFlow id="f3" sourceRef="fail" targetRef="done" />
-  <bpmn:endEvent id="done" />`);
-
-test('a saga with a compensation association round-trips equivalent and drops nothing Operaton reads', async () => {
-  const r = await roundTrip(SAGA, await mkdtemp(join(dir, 'doc-')));
-  assert.deepEqual(
-    [r.measurement.kind, r.engineReadDrops, r.importWarnings, r.printWarnings],
-    ['compared', 0, {}, 0],
-  );
-  const verdict = classify(r.measurement);
-  assert.deepEqual([verdict.category, verdict.exceptions], ['EQUIVALENT', []]);
-});
-
-test(
-  'the rebuild of a saga deploys on the engine image',
-  { skip: process.env.BPMNSCRIPT_ENGINE === undefined },
-  async () => {
-    const engine = await startEngine();
-    try {
-      const row = await roundTripRow(engine, SAGA, 'saga');
-      assert.deepEqual(
-        [row.category, row.engineReadDrops, row.rebuildDeploys],
-        ['EQUIVALENT', 0, true],
-      );
-    } finally {
-      await engine.stop();
-    }
-  },
-);
+  <bpmn:endEvent id="done" />
+  <bpmn:association id="assoc" associationDirection="One" sourceRef="undoBook" targetRef="cancel" />`);
 
 // A script task and an execution listener that load their scripts from files.
 // The files are read when the script runs, so neither side needs them to deploy.
@@ -615,26 +644,63 @@ const LOADED_SCRIPTS = executable(`
   <bpmn:sequenceFlow id="f2" sourceRef="run" targetRef="done" />
   <bpmn:endEvent id="done" />`);
 
-test('a model whose script task and listener load scripts from files round-trips equivalent and drops nothing Operaton reads', async () => {
-  const r = await roundTrip(LOADED_SCRIPTS, await mkdtemp(join(dir, 'doc-')));
-  assert.deepEqual(
-    [r.measurement.kind, r.engineReadDrops, r.importWarnings, r.printWarnings],
-    ['compared', 0, {}, 0],
+// Models whose rebuild must deploy on the engine image with nothing dropped.
+const ENGINE_MODELS: [string, string][] = [
+  ['a connector-bound service task', CONNECTOR],
+  ['a saga with a compensation association', SAGA],
+  ['a script task and listener loading scripts from files', LOADED_SCRIPTS],
+];
+
+test('every engine model round-trips equivalent with no warning and nothing dropped that Operaton reads', async () => {
+  const seen = await Promise.all(
+    ENGINE_MODELS.map(async ([title, xml]) => {
+      const r = await roundTrip(xml, await mkdtemp(join(dir, 'doc-')));
+      return [
+        title,
+        r.measurement.kind,
+        classify(r.measurement),
+        r.engineReadDrops,
+        r.importWarnings,
+        r.printWarnings,
+      ];
+    }),
   );
-  const verdict = classify(r.measurement);
-  assert.deepEqual([verdict.category, verdict.exceptions], ['EQUIVALENT', []]);
+  assert.deepEqual(
+    seen,
+    ENGINE_MODELS.map(([title]) => [
+      title,
+      'compared',
+      { category: 'EQUIVALENT', exceptions: [] },
+      0,
+      {},
+      0,
+    ]),
+  );
 });
 
+// Needs Docker: BPMNSCRIPT_ENGINE=1 node --test src/roundtrip.test.ts
 test(
-  'the rebuild of a model with scripts loaded from files deploys on the engine image',
+  'the original and the rebuild of every engine model deploy one process definition each on the engine image',
   { skip: process.env.BPMNSCRIPT_ENGINE === undefined },
   async () => {
     const engine = await startEngine();
     try {
-      const row = await roundTripRow(engine, LOADED_SCRIPTS, 'loaded-scripts');
+      const seen = [];
+      for (const [title, xml] of ENGINE_MODELS) {
+        const original = await deploy(engine, xml, `${title} original`);
+        const row = await roundTripRow(engine, xml, title, original);
+        seen.push([
+          title,
+          row.category,
+          row.engineReadDrops,
+          row.rebuildDeploys,
+          row.originalDefinitions,
+          row.rebuildDefinitions,
+        ]);
+      }
       assert.deepEqual(
-        [row.category, row.engineReadDrops, row.rebuildDeploys],
-        ['EQUIVALENT', 0, true],
+        seen,
+        ENGINE_MODELS.map(([title]) => [title, 'EQUIVALENT', 0, true, 1, 1]),
       );
     } finally {
       await engine.stop();

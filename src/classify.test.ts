@@ -10,7 +10,6 @@ const compared = (
   kind: 'compared',
   level,
   normalizations,
-  warned: false,
   rebuildDeploys,
 });
 

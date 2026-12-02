@@ -45,7 +45,6 @@ export type Measurement =
       kind: 'compared';
       level: ModelComparison;
       normalizations: string[][];
-      warned: boolean;
       /** Whether the engine accepted the rebuild; `undefined` when no engine ran. */
       rebuildDeploys?: boolean;
     };

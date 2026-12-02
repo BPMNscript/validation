@@ -221,7 +221,7 @@ export async function run(ctx: { engine?: Engine; args: string[] }) {
       });
       continue;
     }
-    const r = await roundTripRow(engine, xml, `${key} rebuilt`);
+    const r = await roundTripRow(engine, xml, `${key} rebuilt`, written);
     rows.push({
       ...base,
       deploysAsWritten: true,

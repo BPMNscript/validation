@@ -29,7 +29,7 @@ const ROWS: CorpusRow[] = [
   // Refused, so no structural key.
   row('corpus/3', 'OUT_OF_SCOPE', 2, '11-25', null, { reason: 'R: x' }),
   // One structure, two outcomes: split, each member counts.
-  row('corpus/4', 'DIVERGENT', 1, '1-10', 'S2'),
+  row('corpus/4', 'DIVERGENT', 1, '1-10', 'S2', { unwarnedDifferences: 1 }),
   row('corpus/5', 'EQUIVALENT_BY_EXCEPTION', 4, '1-10', 'S2', {
     exceptions: ['gateway-names'],
     engineReadDrops: 0,
@@ -86,7 +86,7 @@ test('the three levels count copies, contents and structural groups, split group
   });
 });
 
-test('the report states the pass rate and the strict pass rate over copies and contents, with no equivalent-rows deploy table', () => {
+test('the report states the pass rate and the strict pass rate over copies and contents', () => {
   const report = render(ROWS, {
     frame: {
       source: { path: 'frame.csv' },
@@ -118,5 +118,4 @@ test('the report states the pass rate and the strict pass rate over copies and c
     '| strict pass: nothing dropped that Operaton reads | 7 (58.3%) | 2 (33.3%) |',
     '',
   ]);
-  assert.equal(report.includes('Rebuild deploys'), false);
 });

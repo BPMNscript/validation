@@ -17,7 +17,7 @@ import {
 // @ts-expect-error bpmn-moddle ships no declarations resolvable from this package
 import { BpmnModdle } from '../.tool/bpmnscript/node_modules/bpmn-moddle/dist/index.js';
 import { classify, type Measurement } from './classify.ts';
-import { deploy, type Engine } from './engine.ts';
+import { deploy, type Deployment, type Engine } from './engine.ts';
 import { cliPath } from './tool.ts';
 
 /** Per child process; a model that hangs the CLI becomes a TOOL_ERROR. */
@@ -288,7 +288,6 @@ export async function roundTrip(
         kind: 'compared',
         level: report.level,
         normalizations: report.normalizations.map((n) => n.names),
-        warned: printWarnings > 0,
       },
       {
         rebuilt,
@@ -322,11 +321,15 @@ export async function roundTrip(
 /**
  * Round-trips `xml` in a scratch directory, deploys the rebuild as
  * `rebuildName`, and returns the result-row fields the engine stages share.
+ * `original` is the stage's deployment of `xml`. A rebuild deploys only when
+ * it yields at least as many process definitions as the original: one that
+ * loses a process the engine would have run has not reproduced the model.
  */
 export async function roundTripRow(
   engine: Engine,
   xml: string,
   rebuildName: string,
+  original: Deployment,
 ) {
   const workDir = await mkdtemp(join(tmpdir(), 'roundtrip-'));
   try {
@@ -335,25 +338,33 @@ export async function roundTripRow(
       rt.rebuilt === undefined
         ? undefined
         : await deploy(engine, rt.rebuilt, rebuildName);
+    const short =
+      rebuild?.deployed === true && rebuild.definitions < original.definitions;
+    const rebuildDeploys = rebuild && rebuild.deployed && !short;
+    const rebuildError = short
+      ? `deployed ${rebuild.definitions} of the original's ${original.definitions} process definitions`
+      : rebuild?.error;
     const m: Measurement =
       rt.measurement.kind === 'compared'
-        ? { ...rt.measurement, rebuildDeploys: rebuild?.deployed }
+        ? { ...rt.measurement, rebuildDeploys }
         : rt.measurement;
     const verdict = classify(m);
     const refused =
       m.kind === 'compared' &&
-      rebuild?.deployed === false &&
+      rebuildDeploys === false &&
       verdict.category === 'TOOL_ERROR';
     return {
       ...verdict,
-      rebuildDeploys: rebuild?.deployed,
-      rebuildError: rebuild?.error,
+      rebuildDeploys,
+      rebuildError,
+      originalDefinitions: original.definitions,
+      rebuildDefinitions: rebuild?.definitions,
       level: m.kind === 'compared' ? m.level : undefined,
       construct: m.kind === 'refused' ? m.construct : undefined,
       reason: m.kind === 'refused' ? m.reason : undefined,
       step: refused ? 'deploy' : m.kind === 'tool-error' ? m.step : undefined,
       message: refused
-        ? rebuild.error
+        ? rebuildError
         : m.kind === 'refused' || m.kind === 'tool-error'
           ? m.message
           : undefined,
