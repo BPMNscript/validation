@@ -18,7 +18,7 @@ A file with several processes is compared process by process with the helper's `
 The file's level is the worst level over its pairs, and a process missing from either side makes the file differ.
 The helper reports facts, and `src/classify.ts` turns them into exactly one category per row:
 
-- `EQUIVALENT`: Operaton runs the rebuild the same way as the original, and the two differ only by the bookkeeping tolerances (i), (iv), (v), (viii) and (x) (see [Tolerances](#tolerances)).
+- `EQUIVALENT`: the two models differ only by the bookkeeping tolerances (i), (iv), (v), (viii) and (x) (see [Tolerances](#tolerances)).
   The model API shows two of them: (viii) can add a `default` attribute and (x) a `bpmn:error` declaration.
 - `EQUIVALENT_BY_EXCEPTION`: the comparison needs at least one exception tolerance, and the row names which.
   An ordinary run takes the same steps, but the history, a name, the element an engine error names, or a run changed by process instance modification can differ, as each tolerance states.
