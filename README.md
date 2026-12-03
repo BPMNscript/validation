@@ -22,7 +22,6 @@ The generated stage compiles fuzz-generated programs to the original `.bpmn` and
 ## Results
 
 Measured at BPMNscript v0.3.0, the commit pinned in `tool.json`.
-A model passes when the comparison holds, the rebuild deploys and the import dropped nothing Operaton reads.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/pass-rates-dark.svg">
