@@ -29,7 +29,7 @@ Three [analyses](docs/method.md#analyses) in `results/analyses/` look closer at 
 
 ## Running it
 
-Requires Node.js 24.15 or newer (25 is not supported), Git, and Docker.
+Requires Git, Docker, and Node.js 24.15 or newer, except 25.
 The `purposive`, `miwg` and `corpus` stages deploy to Operaton in Docker.
 
 ```sh
@@ -73,6 +73,8 @@ npm run test:e2e
 npm run typecheck
 npm run format:check
 ```
+
+## Origin
 
 BPMNscript started as the bachelor thesis "A Domain-Specific Language for Business Process Model and Notation" at the University of Hamburg, supervised by Dr. Oliver Kopp.
 
