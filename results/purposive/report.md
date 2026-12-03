@@ -1,7 +1,7 @@
 # Stage purposive
 
 - Run: 2026-12-03T18:21:34.580Z
-- BPMNscript: untagged eb67eed0bd41152234cd98bf251fbb16803e8d91
+- BPMNscript: v0.3.0 c9658f810b02a80e5b3880c3b8356520f3ee8949
 - Operaton: 2.1.0 (operaton/operaton:2.1.0@sha256:0843bc2b4cedf1d01fdc965203f8c213c3d63a810d49c43fc141608a6f9bb813)
 - Evaluation repository: 349ba0e4af6253821db6419be2e27d1cb07da0f4
 
