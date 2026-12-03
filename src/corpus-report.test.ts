@@ -35,14 +35,14 @@ const ROWS: CorpusRow[] = [
   }),
   row('corpus/6', 'INVALID_INPUT', 5, '1-10', null),
   row('corpus/7', 'TOOL_ERROR', 1, '51+', 'S3', { step: 'build' }),
-  // Deploys, but the importer refuses it for a failing element: outside every rate, no structural key.
+  // Deploys, but the importer filters it out for a failing element: outside every rate, no structural key.
   row('corpus/8', 'ALWAYS_FAILS', 6, '1-10', null, {
     shape: 'flow-condition-empty',
-    elementId: 'flow_1',
+    message: 'flow_1 fails whenever a run reaches it (flow-condition-empty)',
   }),
   row('corpus/9', 'ALWAYS_FAILS', 2, '11-25', null, {
     shape: 'flow-condition-empty',
-    elementId: 'flow_2',
+    message: 'flow_2 fails whenever a run reaches it (flow-condition-empty)',
   }),
 ];
 
@@ -76,7 +76,6 @@ test('the three levels count copies, contents and structural groups, split group
       unreachable: zero,
       'single-token-inclusive-join': zero,
     },
-    noMatchAtGateway: zero,
     passes: { raw: 8, sha1: 3, structural: 2 },
     bands: {
       '1-10': {
@@ -156,15 +155,17 @@ test('the report counts the originals that always fail beside the undeployed one
     lines.filter(
       (l) =>
         l.startsWith('| Not deployed') ||
-        l.startsWith('| Deploys, fails every run') ||
+        l.startsWith('| Contains an element') ||
+        l.startsWith('| Deployed, sent through') ||
         l.startsWith('| flow-condition-'),
     ),
     [
       '| Not deployed (INVALID_INPUT) | 1 |',
-      '| Deploys, fails every run (ALWAYS_FAILS) | 2 |',
+      '| Contains an element Operaton fails on whenever a run reaches it (ALWAYS_FAILS) | 2 |',
+      '| Deployed, sent through the round trip (population) | 6 |',
       '| flow-condition-without-opener | 0 | 0 | - |',
       '| flow-condition-text-around-template | 0 | 0 | - |',
-      '| flow-condition-empty | 8 | 2 | deploys, but flow_1 fails every time it runs (flow-condition-empty) |',
+      '| flow-condition-empty | 8 | 2 | flow_1 fails whenever a run reaches it (flow-condition-empty) |',
     ],
   );
 });

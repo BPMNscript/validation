@@ -6,8 +6,6 @@ import {
   type RatedCategory,
 } from './classify.ts';
 import {
-  alwaysFailsRowText,
-  NO_MATCH,
   PASS_RATE,
   share,
   tolerance,
@@ -105,7 +103,6 @@ export function levels(all: readonly CorpusRow[]) {
     exceptions: Object.fromEntries(
       EXCEPTIONS.map((n) => [n, at((r) => r.exceptions.includes(n))]),
     ),
-    noMatchAtGateway: at((r) => r.noMatchAtGateway === true),
     passes: at(PASS_RATE[1]),
     bands: Object.fromEntries(
       BANDS.map((b) => [
@@ -259,9 +256,15 @@ export function render(all: Row[], inputs: Record<string, unknown>): string {
           .filter(([reason]) => reason !== 'prefiltered')
           .map(([reason, n]) => [`screened out: ${reason}`, n]),
         ['Prefiltered', screening.prefiltered!],
-        ['Deployed as written (population)', l.population.sha1],
         ['Not deployed (INVALID_INPUT)', l.invalid.sha1],
-        ['Deploys, fails every run (ALWAYS_FAILS)', l.alwaysFails.sha1],
+        [
+          'Contains an element Operaton fails on whenever a run reaches it (ALWAYS_FAILS)',
+          l.alwaysFails.sha1,
+        ],
+        [
+          'Deployed, sent through the round trip (population)',
+          l.population.sha1,
+        ],
       ],
     ),
     '## Outcomes',
@@ -277,19 +280,17 @@ export function render(all: Row[], inputs: Record<string, unknown>): string {
       ],
     ),
     // The pass rate depends on the category alone, which every member of a
-    // structural unit shares. A unit can mix warnings, which its key does not
-    // cover, so the divergence split stops at SHA-1.
+    // structural unit shares.
     table(
       ['Pass rate', 'Raw', 'SHA-1', 'Structural'],
       [[PASS_RATE[0], ...triple(l.passes)]],
     ),
     table(
       ['Exception', 'Raw', 'SHA-1', 'Structural'],
-      [
-        ...EXCEPTIONS.map((n) => [tolerance(n), ...triple(l.exceptions[n]!)]),
-        [NO_MATCH, ...triple(l.noMatchAtGateway)],
-      ],
+      EXCEPTIONS.map((n) => [tolerance(n), ...triple(l.exceptions[n]!)]),
     ),
+    // A unit can mix warnings, which its key does not cover, so the divergence
+    // split stops at SHA-1.
     table(['Divergence', 'Raw', 'SHA-1'], WARNED_DIVERGENCE.map(atRawAndSha1)),
     '## Size bands',
     '',
@@ -319,7 +320,7 @@ export function render(all: Row[], inputs: Record<string, unknown>): string {
     ),
     '## Always fails',
     '',
-    'Originals that deploy but hold an element that fails every time it runs; outside every rate.',
+    'Originals that deploy but contain an element Operaton fails on whenever a run reaches it, filtered out before the round trip and outside every rate.',
     '',
     table(
       ['Always fails, by shape', 'Raw', 'SHA-1', 'First row'],
@@ -331,7 +332,7 @@ export function render(all: Row[], inputs: Record<string, unknown>): string {
           shape,
           hit.reduce((n, r) => n + r.copies, 0),
           hit.length,
-          hit[0] ? alwaysFailsRowText(hit[0]) : '-',
+          hit[0] ? String(hit[0].message) : '-',
         ];
       }),
     ),

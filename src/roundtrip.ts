@@ -17,12 +17,7 @@ import {
 } from '../.tool/bpmnscript/tests/helpers/model-equivalence.ts';
 // @ts-expect-error bpmn-moddle ships no declarations resolvable from this package
 import { BpmnModdle } from '../.tool/bpmnscript/node_modules/bpmn-moddle/dist/index.js';
-import {
-  alwaysFailsText,
-  classify,
-  exceptionsNeeded,
-  type Measurement,
-} from './classify.ts';
+import { alwaysFailsText, classify, type Measurement } from './classify.ts';
 import { deploy, type Deployment, type Engine } from './engine.ts';
 import { cliPath } from './tool.ts';
 
@@ -48,8 +43,6 @@ export type RoundTripResult = {
    * Operaton reads; see {@link differenceKinds} and {@link ENGINE_READ_DROP}.
    */
   differenceKinds?: string[];
-  /** Set when {@link failsAtInsertedGateway} holds for a pair tolerated by `uncontrolled-flow`. */
-  noMatchAtGateway?: true;
   /**
    * Set whenever a compared pair is divergent; see {@link unwarnedDifferences}.
    * A drop of what Operaton reads always has its warning, so a pair divergent
@@ -303,10 +296,6 @@ export async function roundTrip(
       ...differenceKinds(report.differences, original.processes, reimported),
       ...(engineReadDrops > 0 ? [ENGINE_READ_DROP] : []),
     ].sort();
-    const noMatchAtGateway =
-      exceptionsNeeded(report.normalizations.map((n) => n.names)).includes(
-        'uncontrolled-flow',
-      ) && failsAtInsertedGateway(original.processes);
     const warnedIds = [...original.warnings, ...printed].map(
       (w) => w.elementId,
     );
@@ -335,7 +324,6 @@ export async function roundTrip(
               ),
             }
           : {}),
-        ...(noMatchAtGateway ? { noMatchAtGateway: true as const } : {}),
       },
     );
   } catch (err) {
@@ -379,10 +367,7 @@ export async function roundTripRow(
       original,
     );
     const verdict = classify(m);
-    const refused =
-      m.kind === 'compared' &&
-      rebuildDeploys === false &&
-      verdict.category === 'TOOL_ERROR';
+    const refused = m.kind === 'compared' && verdict.category === 'TOOL_ERROR';
     return {
       ...verdict,
       rebuildDeploys,
@@ -407,7 +392,6 @@ export async function roundTripRow(
       engineReadDrops: rt.engineReadDrops,
       inventory: rt.inventory,
       differenceKinds: rt.differenceKinds,
-      noMatchAtGateway: rt.noMatchAtGateway,
       unwarnedDifferences: rt.unwarnedDifferences,
     };
   } finally {
@@ -421,35 +405,12 @@ export async function roundTripRow(
  */
 function demoteUndeployed(m: Measurement, original: Deployment): Measurement {
   if (m.kind !== 'always-fails' || original.deployed) return m;
-  const message = `${m.elementId} fails every time it runs (${m.shape})`;
   return {
     kind: 'refused',
     construct: 'ElementFailsEveryRunError',
     reason: `ElementFailsEveryRunError: ${m.shape}`,
-    message,
+    message: alwaysFailsText(m.elementId, m.shape),
   };
-}
-
-/**
- * Whether some step of any process leaves through two or more flows, all
- * conditioned, and names no default, so a run where no condition holds stops
- * there. A single conditioned flow gets no gateway. The rebuild routes the
- * several flows through an inserted inclusive gateway: the run stops at the
- * same point and rolls back the same way, but Operaton's error is
- * ENGINE-02004 naming the gateway instead of ENGINE-02006 naming the step.
- */
-export function failsAtInsertedGateway(document: BpmnDocument): boolean {
-  return everyContainer(document).some((c) =>
-    c.flowElements.some((el) => {
-      if (isGateway(el)) return false;
-      const out = c.sequenceFlows.filter((sf) => sf.sourceRef === el.id);
-      return (
-        out.length >= 2 &&
-        out.every((sf) => sf.conditionExpression !== undefined) &&
-        !('defaultFlowId' in el && el.defaultFlowId !== undefined)
-      );
-    }),
-  );
 }
 
 function containers(c: FlowContainer): FlowContainer[] {

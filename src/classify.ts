@@ -13,23 +13,24 @@ export const CATEGORIES = [
 export type Category = (typeof CATEGORIES)[number];
 
 /**
- * The categories outside every rate: an original Operaton refuses, and one it
- * deploys that holds an element failing on every run. Neither says anything
+ * The categories outside every rate, both filters applied before the round
+ * trip: an original Operaton refuses, and one it deploys that contains an
+ * element Operaton fails on whenever a run reaches it. Neither says anything
  * about the rebuild, so neither is in a denominator.
  */
-export const OUTSIDE_RATE: readonly Category[] = [
+export const OUTSIDE_RATE = [
   'INVALID_INPUT',
   'ALWAYS_FAILS',
-];
+] as const satisfies readonly Category[];
 
-export type RatedCategory = Exclude<Category, 'INVALID_INPUT' | 'ALWAYS_FAILS'>;
+export type RatedCategory = Exclude<Category, (typeof OUTSIDE_RATE)[number]>;
 
 export const inRate = (c: Category): c is RatedCategory =>
-  !OUTSIDE_RATE.includes(c);
+  !(OUTSIDE_RATE as readonly Category[]).includes(c);
 
-/** The sentence a row of ALWAYS_FAILS carries as its message. */
+/** The message of a row whose importer found an element that always fails. */
 export const alwaysFailsText = (elementId: string, shape: string): string =>
-  `deploys, but ${elementId} fails every time it runs (${shape})`;
+  `${elementId} fails whenever a run reaches it (${shape})`;
 
 type Numeral =
   | 'i'

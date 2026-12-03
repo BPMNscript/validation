@@ -15,7 +15,6 @@ import { classify } from './classify.ts';
 import { deploy, startEngine, type Deployment } from './engine.ts';
 import {
   differenceKinds,
-  failsAtInsertedGateway,
   refusalReason,
   roundTrip,
   roundTripRow,
@@ -181,7 +180,7 @@ const rows: [string, string, Seen][] = [
     },
   ],
   [
-    'a step leaving only through conditioned flows prints as written: no tolerance, and no inserted gateway for a no-match run to fail at',
+    'a step leaving only through conditioned flows prints as written and needs no tolerance',
     CONDITIONED_ONLY,
     {
       measurement: {
@@ -345,7 +344,7 @@ const BARE_CONDITION = executable(`
   <bpmn:sequenceFlow id="no" sourceRef="ok" targetRef="done" />
   <bpmn:endEvent id="done" />`);
 
-test('an original that deploys but fails every run is ALWAYS_FAILS, ahead of the refusals, and one the engine refuses is not', async () => {
+test('an original that deploys but contains an element Operaton fails on whenever a run reaches it is ALWAYS_FAILS, ahead of the refusals, and one the engine refuses is not', async () => {
   const engine = { url: 'unused', version: 'stub', stop: async () => {} };
   const deploys: Deployment = { deployed: true, definitions: 1 };
   const refused: Deployment = { deployed: false, definitions: 0, error: 'no' };
@@ -380,7 +379,7 @@ test('an original that deploys but fails every run is ALWAYS_FAILS, ahead of the
         elementId: 'yes',
         construct: undefined,
         message:
-          'deploys, but yes fails every time it runs (flow-condition-without-opener)',
+          'yes fails whenever a run reaches it (flow-condition-without-opener)',
       },
     ],
     [
@@ -390,7 +389,8 @@ test('an original that deploys but fails every run is ALWAYS_FAILS, ahead of the
         shape: undefined,
         elementId: undefined,
         construct: 'ElementFailsEveryRunError',
-        message: 'yes fails every time it runs (flow-condition-without-opener)',
+        message:
+          'yes fails whenever a run reaches it (flow-condition-without-opener)',
       },
     ],
     [
@@ -487,68 +487,6 @@ test('a rebuild that loses a process diverges, and the loss is an unwarned proce
       unwarnedDifferences(differences, original, ['billing']),
     ],
     ['changed', ['only-a:process'], 1, 0],
-  );
-});
-
-test('a no-match split in the second process fails at the inserted gateway', async () => {
-  const [conditioned] = (await xmlToIr(CONDITIONED_ONLY)).processes;
-  const [plain] = (await xmlToIr(PLAIN)).processes;
-  const second = { ...conditioned, id: 'second' };
-  assert.deepEqual(
-    [
-      failsAtInsertedGateway([plain, second]),
-      failsAtInsertedGateway([plain, { ...plain, id: 'second' }]),
-    ],
-    [true, false],
-  );
-});
-
-const SMALL_COND =
-  '<bpmn:sequenceFlow id="small" sourceRef="review" targetRef="pay"><bpmn:conditionExpression>${rush}</bpmn:conditionExpression></bpmn:sequenceFlow>';
-const SMALL_PLAIN =
-  '<bpmn:sequenceFlow id="small" sourceRef="review" targetRef="pay" />';
-
-const NESTED_SPLIT = executable(`
-  <bpmn:startEvent id="begin" />
-  <bpmn:sequenceFlow id="f1" sourceRef="begin" targetRef="sub" />
-  <bpmn:subProcess id="sub">
-    <bpmn:startEvent id="inner" />
-    <bpmn:sequenceFlow id="g1" sourceRef="inner" targetRef="review" />
-    <bpmn:userTask id="review" name="Review" />
-    <bpmn:sequenceFlow id="g2" sourceRef="review" targetRef="a"><bpmn:conditionExpression>\${x == 1}</bpmn:conditionExpression></bpmn:sequenceFlow>
-    <bpmn:sequenceFlow id="g3" sourceRef="review" targetRef="b"><bpmn:conditionExpression>\${x == 2}</bpmn:conditionExpression></bpmn:sequenceFlow>
-    <bpmn:endEvent id="a" />
-    <bpmn:endEvent id="b" />
-  </bpmn:subProcess>
-  <bpmn:sequenceFlow id="f2" sourceRef="sub" targetRef="done" />
-  <bpmn:endEvent id="done" />`);
-
-const insertedGatewayRows: [string, string, boolean][] = [
-  ['one conditioned flow gets no inserted gateway', fromReview(''), false],
-  ['two conditioned flows meet the inserted gateway', CONDITIONED_ONLY, true],
-  [
-    'two conditioned flows with a default leave through the default',
-    fromReview(SMALL_COND, ' default="small"'),
-    false,
-  ],
-  [
-    'a conditioned and a plain flow need no inserted gateway',
-    fromReview(SMALL_PLAIN),
-    false,
-  ],
-  ['a conditioned split inside a sub-process counts', NESTED_SPLIT, true],
-];
-
-test('only a step left through two or more conditioned flows without a default fails at the inserted gateway', async () => {
-  const seen = await Promise.all(
-    insertedGatewayRows.map(async ([title, xml]) => [
-      title,
-      failsAtInsertedGateway((await xmlToIr(xml)).processes),
-    ]),
-  );
-  assert.deepEqual(
-    seen,
-    insertedGatewayRows.map(([title, , fails]) => [title, fails]),
   );
 });
 

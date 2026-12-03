@@ -23,7 +23,6 @@ test('the shared report tables count every category, state one pass rate by cate
         'uncontrolled-flow',
         'derived-name',
       ],
-      noMatchAtGateway: true,
     },
     { key: 'k', category: 'EQUIVALENT', exceptions: [] },
     { key: 'd', category: 'OUT_OF_SCOPE', exceptions: [] },
@@ -37,14 +36,14 @@ test('the shared report tables count every category, state one pass rate by cate
       category: 'ALWAYS_FAILS',
       exceptions: [],
       shape: 'task-date-unreadable',
-      elementId: 'review',
+      message: 'review fails whenever a run reaches it (task-date-unreadable)',
     },
     {
       key: 'm',
       category: 'ALWAYS_FAILS',
       exceptions: [],
       shape: 'task-date-unreadable',
-      elementId: 'other',
+      message: 'other fails whenever a run reaches it (task-date-unreadable)',
     },
     {
       key: 'n',
@@ -80,7 +79,6 @@ test('the shared report tables count every category, state one pass rate by cate
       '| (xi) derived-name | 1 |',
       '| (xii) unreachable | 1 |',
       '| (xiii) single-token-inclusive-join | 0 |',
-      '| (vii) uncontrolled-flow, engine error at the inserted gateway | 1 |',
       '',
       '| Divergence | Count |',
       '| --- | ---: |',
@@ -92,7 +90,7 @@ test('the shared report tables count every category, state one pass rate by cate
       '| --- | ---: | --- |',
       ...ALWAYS_FAILING_SHAPES.map((shape) =>
         shape === 'task-date-unreadable'
-          ? `| ${shape} | 2 | deploys, but review fails every time it runs (${shape}) |`
+          ? `| ${shape} | 2 | review fails whenever a run reaches it (${shape}) |`
           : `| ${shape} | 0 | - |`,
       ),
       '',

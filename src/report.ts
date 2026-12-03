@@ -1,11 +1,5 @@
 import { ALWAYS_FAILING_SHAPES } from '../.tool/bpmnscript/packages/transform/out/index.js';
-import {
-  alwaysFailsText,
-  CATEGORIES,
-  inRate,
-  TOLERANCES,
-  type Category,
-} from './classify.ts';
+import { CATEGORIES, inRate, TOLERANCES, type Category } from './classify.ts';
 
 /** One result row of a stage; stages add their own fields after these. */
 export type Row = {
@@ -17,12 +11,6 @@ export type Row = {
 /** How a tolerance is printed everywhere, e.g. `(iii) pass-through-gateways`. */
 export const tolerance = (name: string): string =>
   `(${TOLERANCES[name]!.numeral}) ${name}`;
-
-/**
- * The rows of `uncontrolled-flow` where a run in which no condition holds
- * fails with an engine error naming the inserted gateway instead of the step.
- */
-export const NO_MATCH = `${tolerance('uncontrolled-flow')}, engine error at the inserted gateway`;
 
 const ALL_WARNED = 'DIVERGENT, every difference has a warning';
 const SOME_UNWARNED = 'DIVERGENT, some difference has no warning';
@@ -83,10 +71,6 @@ const table = (head: string, lines: [string, number | string][]): string =>
     '',
   ].join('\n');
 
-/** The row text of an ALWAYS_FAILS row, built from the fields the row records. */
-export const alwaysFailsRowText = (r: Row): string =>
-  alwaysFailsText(String(r.elementId), String(r.shape));
-
 /**
  * ALWAYS_FAILS rows per shape, every shape of the pinned importer printed even
  * at zero, each with the text of its first row.
@@ -98,7 +82,7 @@ export function alwaysFailsTable(rows: readonly Row[]): string {
     '| --- | ---: | --- |',
     ...ALWAYS_FAILING_SHAPES.map((shape) => {
       const hit = mine.filter((r) => r.shape === shape);
-      return `| ${shape} | ${hit.length} | ${hit[0] ? alwaysFailsRowText(hit[0]) : '-'} |`;
+      return `| ${shape} | ${hit.length} | ${hit[0]?.message ?? '-'} |`;
     }),
     '',
   ].join('\n');
@@ -130,8 +114,7 @@ export function sharedTables(rows: readonly Row[]): string {
       .map((n): [string, number] => [
         tolerance(n),
         count((r) => r.exceptions.includes(n)),
-      ])
-      .concat([[NO_MATCH, count((r) => r.noMatchAtGateway === true)]]),
+      ]),
   );
   const warned = table(
     'Divergence',
