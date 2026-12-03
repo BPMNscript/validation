@@ -2,7 +2,7 @@ import { renameSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { evaluationCommit, writeResults, type StageRow } from './stage.ts';
-import { ensureTool } from './tool.ts';
+import { describeTool, parseRunArgs, selectTool } from './tool.ts';
 
 export type Analysis = {
   run(): Promise<{ rows: StageRow[]; report: string }>;
@@ -16,21 +16,18 @@ async function main(argv: string[]): Promise<void> {
   const [name, ...rest] = argv;
   if (name === undefined || !ANALYSES.includes(name)) {
     console.error(
-      `usage: npm run analysis -- <analysis> [--out <dir>]\nanalyses: ${ANALYSES.join(', ')}`,
+      `usage: npm run analysis -- <analysis> [--out <dir>] [--tool <built checkout> --out <dir>]\nanalyses: ${ANALYSES.join(', ')}`,
     );
     process.exitCode = 2;
     return;
   }
-  const outAt = rest.indexOf('--out');
-  if (outAt >= 0 && rest[outAt + 1] === undefined)
-    throw new Error('--out needs a directory');
-  const out =
-    outAt >= 0
-      ? resolve(rest[outAt + 1]!)
-      : join(ROOT, 'results', 'analyses', name);
+  const { out, toolPath } = parseRunArgs(
+    rest,
+    join(ROOT, 'results', 'analyses', name),
+  );
 
   const evaluation = evaluationCommit();
-  const tool = await ensureTool();
+  const tool = await selectTool(toolPath);
   const analysis: Analysis = await import(
     pathToFileURL(join(ROOT, 'src', 'analyses', `${name}.ts`)).href
   );
@@ -43,7 +40,7 @@ async function main(argv: string[]): Promise<void> {
       `# Analysis ${name}`,
       '',
       `- Run: ${new Date().toISOString()}`,
-      `- BPMNscript: ${tool.tag ?? 'untagged'} ${tool.sha}`,
+      `- BPMNscript: ${describeTool(tool)}`,
       `- Evaluation repository: ${evaluation.commit}${evaluation.dirty ? ' (dirty)' : ''}`,
       '',
       report,

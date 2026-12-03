@@ -12,7 +12,12 @@ import {
 } from './engine.ts';
 /** What `results.jsonl` needs of a row; round-trip stages write a `Row` of `report.ts`. */
 export type StageRow = { key: string } & Record<string, unknown>;
-import { ensureTool, type ToolProvenance } from './tool.ts';
+import {
+  describeTool,
+  parseRunArgs,
+  selectTool,
+  type ToolProvenance,
+} from './tool.ts';
 
 /** What every module in `src/stages/` exports. */
 export type Stage = {
@@ -89,7 +94,7 @@ function header(
     `# Stage ${name}`,
     '',
     `- Run: ${finished}`,
-    `- BPMNscript: ${tool.tag ?? 'untagged'} ${tool.sha}`,
+    `- BPMNscript: ${describeTool(tool)}`,
     ...(engine ? [`- Operaton: ${engine.version} (${ENGINE_IMAGE})`] : []),
     `- Evaluation repository: ${evaluation.commit}${evaluation.dirty ? ' (dirty)' : ''}`,
     '',
@@ -111,22 +116,20 @@ async function main(argv: string[]): Promise<void> {
   const available = stageNames();
   if (name === undefined || !available.includes(name)) {
     console.error(
-      `usage: npm run stage -- <stage> [--out <dir>] [stage flags]\nstages: ${available.join(', ') || '(none)'}`,
+      `usage: npm run stage -- <stage> [--out <dir>] [--tool <built checkout> --out <dir>] [stage flags]\nstages: ${available.join(', ') || '(none)'}`,
     );
     process.exitCode = 2;
     return;
   }
-  const outAt = rest.indexOf('--out');
-  if (outAt >= 0 && rest[outAt + 1] === undefined)
-    throw new Error('--out needs a directory');
-  const out =
-    outAt >= 0 ? resolve(rest[outAt + 1]!) : join(ROOT, 'results', name);
-  const args = outAt >= 0 ? rest.toSpliced(outAt, 2) : rest;
+  const { out, args, toolPath } = parseRunArgs(
+    rest,
+    join(ROOT, 'results', name),
+  );
 
   const started = new Date().toISOString();
   // Read before the run writes into the default output directory.
   const evaluation = evaluationCommit();
-  const tool = await ensureTool();
+  const tool = await selectTool(toolPath);
   const { NORMALIZATIONS } =
     await import('../.tool/bpmnscript/tests/helpers/model-equivalence.ts');
   const drift = toleranceDrift(NORMALIZATIONS);

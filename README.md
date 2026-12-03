@@ -25,6 +25,21 @@ There are five stages:
 
 Each stage writes to `results/<stage>/`, or to `--out <dir>`.
 
+### Measuring a local checkout
+
+The committed `results/` are measured at the commit pinned in `tool.json`.
+To measure the progress of any other BPMNscript checkout, build it (`npm ci` and `npm run build` there) and pass it with `--tool`:
+
+```sh
+npm run stage -- notation --tool ../bpmnscript --out /tmp/notation-local
+npm run analysis -- conditions --tool ../bpmnscript --out /tmp/conditions-local
+```
+
+The run reads that checkout instead of `.tool/bpmnscript` and skips the clone, build and pin checks.
+`--out` is required and a directory under `results/` is refused.
+The committed results therefore always come from the pin.
+`run.json` and the `BPMNscript:` line of `report.md` give the checkout's path and commit, its exact tag if it has one, and `dirty` when it has uncommitted changes.
+
 The corpus needs its files fetched first.
 This can take multiple hours due to github rate limits and results are stored in `.cache/corpus/`:
 
@@ -176,7 +191,7 @@ npm run analysis -- conditions --out <dir>
 
 ## Pins
 
-- `tool.json`: the BPMNscript commit and tag.
+- `tool.json`: the BPMNscript commit and tag, which every committed result is measured at.
   The tag is null for an untagged commit.
   `npm run tool` clones from `BPMNSCRIPT_REPO` when it is set, else from a `bpmnscript` checkout beside this repository's main working tree when that holds the pinned commit, else from `repo`.
 - `engine/Dockerfile`: the Operaton image by digest, plus the three mail libraries it needs, with checksums.
