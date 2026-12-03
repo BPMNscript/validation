@@ -29,7 +29,7 @@ Three [analyses](docs/method.md#analyses) in `results/analyses/` look closer at 
 
 ## Running it
 
-Requires Node.js 24 or newer, Git, and Docker.
+Requires Node.js 24.15 or newer (25 is not supported), Git, and Docker.
 The `purposive`, `miwg` and `corpus` stages deploy to Operaton in Docker.
 
 ```sh
