@@ -1,10 +1,10 @@
 {
   "stage": "purposive",
-  "started": "2026-10-19T21:29:44.924Z",
-  "finished": "2026-10-19T21:48:50.683Z",
+  "started": "2026-12-03T17:59:24.503Z",
+  "finished": "2026-12-03T18:21:34.580Z",
   "tool": {
-    "sha": "4989a312f8a63b55fe801ba94320f4c6a74d3611",
-    "tag": "v0.1.1"
+    "sha": "515b0f9b327e1564da4d9a996332f6e6dc951460",
+    "tag": null
   },
   "engine": {
     "image": "operaton/operaton:2.1.0",
@@ -29,10 +29,10 @@
     }
   },
   "evaluation": {
-    "commit": "82231f056bb518acaff1131b6f0bcd1a2e6287c2",
+    "commit": "349ba0e4af6253821db6419be2e27d1cb07da0f4",
     "dirty": false
   },
-  "node": "v24.19.0",
+  "node": "v24.13.1",
   "inputs": {
     "operaton": {
       "repo": "https://github.com/operaton/operaton.git",
@@ -45,8 +45,8 @@
       "files": 54
     },
     "counts": {
-      "example": 32,
-      "golden": 26,
+      "example": 35,
+      "golden": 31,
       "operaton-examples": 3,
       "operaton-tests": 2341,
       "operaton-other": 158,

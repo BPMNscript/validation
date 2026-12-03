@@ -1,16 +1,16 @@
 {
   "stage": "notation",
-  "started": "2026-10-19T21:52:46.368Z",
-  "finished": "2026-10-19T21:52:54.019Z",
+  "started": "2026-12-03T17:59:01.988Z",
+  "finished": "2026-12-03T17:59:11.560Z",
   "tool": {
-    "sha": "4989a312f8a63b55fe801ba94320f4c6a74d3611",
-    "tag": "v0.1.1"
+    "sha": "515b0f9b327e1564da4d9a996332f6e6dc951460",
+    "tag": null
   },
   "engine": null,
   "evaluation": {
-    "commit": "82231f056bb518acaff1131b6f0bcd1a2e6287c2",
+    "commit": "349ba0e4af6253821db6419be2e27d1cb07da0f4",
     "dirty": false
   },
-  "node": "v24.19.0",
+  "node": "v24.13.1",
   "inputs": {}
 }

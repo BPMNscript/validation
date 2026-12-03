@@ -1,35 +1,61 @@
 # Stage generated
 
-- Run: 2026-10-19T21:15:29.499Z
-- BPMNscript: v0.1.1 4989a312f8a63b55fe801ba94320f4c6a74d3611
-- Evaluation repository: 82231f056bb518acaff1131b6f0bcd1a2e6287c2
+- Run: 2026-12-03T17:59:01.847Z
+- BPMNscript: untagged 515b0f9b327e1564da4d9a996332f6e6dc951460
+- Evaluation repository: 349ba0e4af6253821db6419be2e27d1cb07da0f4
 
 | Category | Count |
 | --- | ---: |
-| EQUIVALENT | 4960 |
-| EQUIVALENT_BY_EXCEPTION | 1022 |
-| DIVERGENT | 6 |
+| EQUIVALENT | 5938 |
+| EQUIVALENT_BY_EXCEPTION | 47 |
+| DIVERGENT | 3 |
 | OUT_OF_SCOPE | 0 |
 | TOOL_ERROR | 0 |
 | INVALID_INPUT | 12 |
+| ALWAYS_FAILS | 0 |
 | Total | 6000 |
+
+| Pass rate | Count |
+| --- | ---: |
+| pass: equivalent, nothing dropped that Operaton reads | 5985 (99.9%) |
 
 | Exception | Count |
 | --- | ---: |
 | (ii) gateway-names | 0 |
 | (iii) pass-through-gateways | 14 |
-| (v) expression-parse-trees | 984 |
-| (vi) default-history-time-to-live | 0 |
-| (vii) implicit-end | 26 |
-| (viii) uncontrolled-flow | 15 |
-| (ix) unconditioned-last-route | 0 |
-| (x) nested-forks | 0 |
-| (viii) uncontrolled-flow, engine error at the inserted gateway | 0 |
+| (vi) implicit-end | 26 |
+| (vii) uncontrolled-flow | 15 |
+| (ix) nested-forks | 0 |
+| (xi) derived-name | 0 |
+| (xii) unreachable | 0 |
+| (xiii) single-token-inclusive-join | 0 |
 
 | Divergence | Count |
 | --- | ---: |
 | DIVERGENT, every difference has a warning | 0 |
-| DIVERGENT, some difference has no warning | 0 |
+| DIVERGENT, some difference has no warning | 3 |
+| DIVERGENT, warned, not matched to elements | 0 |
+
+| Always fails, by shape | Count | First row |
+| --- | ---: | --- |
+| flow-condition-without-opener | 0 | - |
+| flow-condition-text-around-template | 0 | - |
+| flow-condition-empty | 0 | - |
+| conditional-event-condition-without-opener | 0 | - |
+| conditional-event-condition-text-around-template | 0 | - |
+| conditional-event-condition-empty | 0 | - |
+| completion-condition-without-opener | 0 | - |
+| completion-condition-text-around-template | 0 | - |
+| completion-condition-empty | 0 | - |
+| delegate-expression-not-one-template | 0 | - |
+| task-listener-blank-class | 0 | - |
+| task-property-without-dst | 0 | - |
+| task-property-link-without-src | 0 | - |
+| task-date-unreadable | 0 | - |
+| task-priority-not-a-number | 0 | - |
+| loop-cardinality-text-around-template | 0 | - |
+| transaction-without-start | 0 | - |
+| class-name-holding-expression | 0 | - |
 
 ## Ordering: document
 
@@ -40,14 +66,13 @@
 
 Categories
 
-- EQUIVALENT: 1662
-- EQUIVALENT_BY_EXCEPTION: 334
+- EQUIVALENT: 1989
+- EQUIVALENT_BY_EXCEPTION: 7
 - INVALID_INPUT: 4
 
 Exceptions
 
-- (v) expression-parse-trees: 328
-- (viii) uncontrolled-flow: 5
+- (vii) uncontrolled-flow: 5
 - (iii) pass-through-gateways: 4
 
 Defect classes
@@ -65,16 +90,15 @@ Defect classes
 
 Categories
 
-- EQUIVALENT: 1645
-- EQUIVALENT_BY_EXCEPTION: 347
-- DIVERGENT: 4
+- EQUIVALENT: 1971
+- EQUIVALENT_BY_EXCEPTION: 23
+- DIVERGENT: 2
 - INVALID_INPUT: 4
 
 Exceptions
 
-- (v) expression-parse-trees: 328
-- (vii) implicit-end: 16
-- (viii) uncontrolled-flow: 5
+- (vi) implicit-end: 16
+- (vii) uncontrolled-flow: 5
 - (iii) pass-through-gateways: 5
 
 Defect classes
@@ -92,16 +116,15 @@ Defect classes
 
 Categories
 
-- EQUIVALENT: 1653
-- EQUIVALENT_BY_EXCEPTION: 341
-- DIVERGENT: 2
+- EQUIVALENT: 1978
+- EQUIVALENT_BY_EXCEPTION: 17
 - INVALID_INPUT: 4
+- DIVERGENT: 1
 
 Exceptions
 
-- (v) expression-parse-trees: 328
-- (vii) implicit-end: 10
-- (viii) uncontrolled-flow: 5
+- (vi) implicit-end: 10
+- (vii) uncontrolled-flow: 5
 - (iii) pass-through-gateways: 5
 
 Defect classes

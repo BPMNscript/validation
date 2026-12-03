@@ -45,15 +45,19 @@ export function scan(source: string) {
   const gotos: Placement[] = [];
   const markers: Marker[] = [];
   let pending: number | undefined;
-  let fence = false;
+  // The text before an open fence; a fenced condition opens its block after the closing ticks.
+  let fence: string | undefined;
   for (const [n, raw] of source.split('\n').entries()) {
-    const line = raw.trim();
+    let line = raw.trim();
     const ticks = line.split('```').length - 1;
-    if (fence) {
-      if (ticks % 2) fence = false;
+    if (fence !== undefined) {
+      if (ticks % 2 === 0) continue;
+      line = fence + line.slice(line.lastIndexOf('```') + 3);
+      fence = undefined;
+    } else if (ticks % 2) {
+      fence = line.slice(0, line.indexOf('```'));
       continue;
     }
-    if (ticks % 2) fence = true;
     const depth = stack.length;
     if (line.startsWith(MARKER)) {
       const degraded = DEGRADED.exec(line);
@@ -71,9 +75,12 @@ export function scan(source: string) {
       const closed = stack.pop();
       if (closed === undefined)
         throw new Error(`unbalanced close at line ${n + 1}`);
-      // `} else {` continues the chain it closes.
+      // `} else {` continues the chain it closes; a bare `} {` opens the body after a listener block.
       if (line.endsWith('{'))
-        stack.push({ keyword: 'else', degraded: closed.degraded });
+        stack.push({
+          keyword: line.slice(1, -1).trim().split(/\s+/)[0] || closed.keyword,
+          degraded: closed.degraded,
+        });
       else if (pending !== undefined && pending > stack.length)
         pending = undefined;
       continue;
@@ -99,7 +106,8 @@ export function scan(source: string) {
       });
     if (degradedHere) pending = undefined;
   }
-  if (stack.length > 0 || fence) throw new Error('unbalanced at end of source');
+  if (stack.length > 0 || fence !== undefined)
+    throw new Error('unbalanced at end of source');
   return { gotos, markers };
 }
 
