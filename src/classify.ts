@@ -43,7 +43,8 @@ type Numeral =
   | 'ix'
   | 'x'
   | 'xi'
-  | 'xii';
+  | 'xii'
+  | 'xiii';
 
 /**
  * Normalization name -> tolerance numeral, in the order of the pinned helper's
@@ -68,6 +69,7 @@ export const TOLERANCES: Record<
   'dangling-error-reference': { numeral: 'x', exception: false },
   'derived-name': { numeral: 'xi', exception: true },
   unreachable: { numeral: 'xii', exception: true },
+  'single-token-inclusive-join': { numeral: 'xiii', exception: true },
 };
 
 export type Measurement =

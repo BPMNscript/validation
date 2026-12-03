@@ -47,6 +47,12 @@ const rows: [string, Measurement, Category, string[]][] = [
     ['unreachable'],
   ],
   [
+    'a single-token inclusive join is an exception (xiii)',
+    compared('canonical', [['single-token-inclusive-join']]),
+    'EQUIVALENT_BY_EXCEPTION',
+    ['single-token-inclusive-join'],
+  ],
+  [
     'bookkeeping alone, even grouped',
     compared('canonical', [['synthesized-ids', 'element-order']]),
     'EQUIVALENT',

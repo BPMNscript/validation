@@ -181,7 +181,7 @@ const rows: [string, string, Seen][] = [
     },
   ],
   [
-    'a step leaving only through conditioned flows is tolerated, and its no-match run would fail at the inserted gateway',
+    'a step leaving only through conditioned flows prints as written: no tolerance, and no inserted gateway for a no-match run to fail at',
     CONDITIONED_ONLY,
     {
       measurement: {
@@ -190,7 +190,6 @@ const rows: [string, string, Seen][] = [
         normalizations: [
           ['synthesized-ids'],
           ['element-order'],
-          ['uncontrolled-flow'],
           ['derived-name'],
         ],
         engineReadDrops: 0,
@@ -205,11 +204,10 @@ const rows: [string, string, Seen][] = [
         gatewayLabelsDropped: 0,
         labels: { original: 3, preserved: 3 },
       },
-      noMatchAtGateway: true,
     },
   ],
   [
-    'a file of two processes compares each with its rebuild, and a tolerance in the second counts',
+    'a file of two processes compares each with its rebuild, and a conditioned split in the second prints as written',
     TWO_PROCESSES,
     {
       measurement: {
@@ -217,7 +215,7 @@ const rows: [string, string, Seen][] = [
         level: 'same',
         normalizations: [
           ['synthesized-ids'],
-          ['uncontrolled-flow'],
+          ['element-order'],
           ['derived-name'],
         ],
         engineReadDrops: 0,
@@ -232,7 +230,6 @@ const rows: [string, string, Seen][] = [
         gatewayLabelsDropped: 0,
         labels: { original: 2, preserved: 2 },
       },
-      noMatchAtGateway: true,
     },
   ],
   [

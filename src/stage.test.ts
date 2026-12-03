@@ -79,6 +79,7 @@ test('the shared report tables count every category, state one pass rate by cate
       '| (ix) nested-forks | 0 |',
       '| (xi) derived-name | 1 |',
       '| (xii) unreachable | 1 |',
+      '| (xiii) single-token-inclusive-join | 0 |',
       '| (vii) uncontrolled-flow, engine error at the inserted gateway | 1 |',
       '',
       '| Divergence | Count |',

@@ -81,20 +81,21 @@ The rate over distinct files (SHA-1) is the headline figure, since the rate over
 
 ## Tolerances
 
-|        | Tolerance                | The rebuild may differ by                                                                                             |
-| ------ | ------------------------ | --------------------------------------------------------------------------------------------------------------------- |
-| (i)    | synthesized ids          | ids the compiler mints (bookkeeping)                                                                                  |
-| (ii)   | gateway names            | the label of a gateway the rebuild leaves out under (iii), (vii) or (ix), and the documentation of any gateway        |
-| (iii)  | pass-through gateways    | a gateway with one way in and one way out, and an exclusive gateway the print adds behind another one's default       |
-| (iv)   | element order            | the order elements are listed in (bookkeeping)                                                                        |
-| (v)    | expression parse trees   | an expression rewritten to an equivalent form, such as `#{...}` written back as `${...}` (bookkeeping)                |
-| (vi)   | implicit end             | an unnamed end event after a step with no outgoing flow                                                               |
-| (vii)  | uncontrolled flow        | an explicit gateway where flows entered or left a step directly, unless the step's own scope evaluates the conditions |
-| (viii) | unconditioned last route | the last route of an exclusive split marked as the default (bookkeeping)                                              |
-| (ix)   | nested forks             | one flat parallel fork instead of two nested ones                                                                     |
-| (x)    | dangling error reference | a declared `bpmn:error` without a message whose code equals an `errorRef` that resolved to no root (bookkeeping)      |
-| (xi)   | derived name             | the name the compiler derives from the id on a process or activity the original leaves unnamed                        |
-| (xii)  | unreachable              | elements nothing in the model can activate, left out on both sides                                                    |
+|        | Tolerance                   | The rebuild may differ by                                                                                                                           |
+| ------ | --------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| (i)    | synthesized ids             | ids the compiler mints (bookkeeping)                                                                                                                |
+| (ii)   | gateway names               | the label of a gateway the rebuild leaves out under (iii), (vii) or (ix), and the documentation of any gateway                                      |
+| (iii)  | pass-through gateways       | a gateway with one way in and one way out, and an exclusive gateway the print adds behind another one's default                                     |
+| (iv)   | element order               | the order elements are listed in (bookkeeping)                                                                                                      |
+| (v)    | expression parse trees      | an expression rewritten to an equivalent form, such as `#{...}` written back as `${...}` (bookkeeping)                                              |
+| (vi)   | implicit end                | an unnamed end event after a step with no outgoing flow                                                                                             |
+| (vii)  | uncontrolled flow           | an explicit gateway where flows entered or left a step directly, unless the step's own scope evaluates the conditions                               |
+| (viii) | unconditioned last route    | the last route of an exclusive split marked as the default (bookkeeping)                                                                            |
+| (ix)   | nested forks                | one flat parallel fork instead of two nested ones                                                                                                   |
+| (x)    | dangling error reference    | a declared `bpmn:error` without a message whose code equals an `errorRef` that resolved to no root (bookkeeping)                                    |
+| (xi)   | derived name                | the name the compiler derives from the id on a process or activity the original leaves unnamed                                                      |
+| (xii)  | unreachable                 | elements nothing in the model can activate, left out on both sides                                                                                  |
+| (xiii) | single-token inclusive join | an inclusive gateway with one unconditioned outgoing flow, in a container where no two tokens can be live at once, compared as an exclusive gateway |
 
 Bookkeeping never makes a row an exception.
 The comparison reports tolerances in groups of which any one suffices, so a group that holds a bookkeeping tolerance is covered by it and counts no exception.
@@ -112,6 +113,10 @@ What differs is one gateway activity less in the history.
 (ii) accepts the missing documentation text of a gateway because Operaton stores it and never reads it during a run.
 (xii) leaves out an element that no start event, event sub-process, boundary event of a live host, link catch named by a live link throw or compensation handler of a live compensation boundary reaches, together with its flows.
 It is an exception because process instance modification can still start such an element in the original, and the rebuild then lacks it.
+(xiii) compares an inclusive gateway with one unconditioned outgoing flow as an exclusive gateway, in a container where no two tokens can ever be live at once.
+Operaton fires `InclusiveGatewayActivityBehavior.activatesGateway` at once when the scope has one leaf execution, and the rebuild can only spell an exclusive merge.
+It is an exception because process instance modification can add a second token, which the original's inclusive join would wait for and the exclusive merge would not.
+A path the original ends without an end event and conditions on a step's flows print as written, so (vi) and (vii) no longer cover those shapes.
 A `DIVERGENT` row falls on exactly one of three lines of the report: every remaining difference is on an element with a warning, some difference is on an element without one, or the row carries a warning that is not matched to elements (a generated program records only whether its import or print warned).
 (vii) does not apply when Operaton runs the step as its own scope and the inserted fork carries a condition.
 The helper's `evaluatesInOwnScope` lists every such case, for example input or output parameters, an end listener, a loop, a boundary event, a sub-process or a call activity.

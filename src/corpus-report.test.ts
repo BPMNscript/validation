@@ -74,6 +74,7 @@ test('the three levels count copies, contents and structural groups, split group
       'nested-forks': zero,
       'derived-name': zero,
       unreachable: zero,
+      'single-token-inclusive-join': zero,
     },
     noMatchAtGateway: zero,
     passes: { raw: 8, sha1: 3, structural: 2 },
