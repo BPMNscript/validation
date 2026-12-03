@@ -128,7 +128,9 @@ What differs is one gateway activity less in the history, and when an inclusive 
 
 (viii) treats the trailing unconditioned flow of an exclusive gateway as its default, which Operaton selects the same way and with the same history.
 It also covers the routes after the first unconditioned route of an exclusive split, which never run, and a default that is a node's only flow, which behaves as a plain flow.
-A route that never runs stays when it leads into a parallel or inclusive gateway, because both wait for as many tokens as they have incoming flows (`ParallelGatewayActivityBehavior`, `InclusiveGatewayActivityBehavior.activatesGateway`), and dropping one would let the join fire early.
+A route that never runs stays when it leads into a parallel gateway, or into an inclusive gateway whose firing it changes (a second token can arrive there, or it is a step's only way there).
+A parallel gateway waits for as many tokens as it has incoming flows (`ParallelGatewayActivityBehavior`), and dropping one would let the join fire early.
+An inclusive gateway waits for every token that can still arrive (`InclusiveGatewayActivityBehavior.activatesGateway`).
 
 (x) declares a `bpmn:error` for an `errorRef` that resolves to nothing, and Operaton already uses the reference text as the error code.
 

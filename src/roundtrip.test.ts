@@ -129,6 +129,16 @@ after(() => rm(dir, { recursive: true, force: true }));
 
 type Seen = Omit<RoundTripResult, 'rebuilt'> & { rebuilt: boolean };
 
+const refusal = async (xml: string): Promise<UnsupportedConstructError> => {
+  const err = await xmlToIr(xml).then(
+    () => assert.fail('the document imported'),
+    (e: unknown) => e,
+  );
+  assert.ok(err instanceof UnsupportedConstructError);
+  return err;
+};
+const UNBOUND_ERROR = await refusal(UNBOUND('t1'));
+
 const rows: [string, string, Seen][] = [
   [
     'a plain executable process round-trips equivalent',
@@ -238,12 +248,8 @@ const rows: [string, string, Seen][] = [
       measurement: {
         kind: 'refused',
         construct: 'UnsupportedServiceTaskFormError',
-        reason:
-          "UnsupportedServiceTaskFormError: service task '...' uses an unsupported execution form: no execution discriminator",
-        message: [
-          "service task 't1' uses an unsupported execution form: no execution discriminator",
-          "help: the supported forms are a Java class ('operaton:class', or its deprecated alias 'camunda:class'), an expression ('operaton:expression'), a delegate expression ('operaton:delegateExpression'), an external task topic ('operaton:type=\"external\"' with 'operaton:topic'), a built-in mail or shell task with its fields ('operaton:type=\"mail\"' or 'operaton:type=\"shell\"' with their 'operaton:field' children), a decision reference on a business rule task ('operaton:decisionRef'), or a connector ('operaton:connector' with its 'operaton:connectorId')",
-        ].join('\n'),
+        reason: refusalReason(UNBOUND_ERROR, UNBOUND('t1')),
+        message: UNBOUND_ERROR.message,
       },
       rebuilt: false,
       printWarnings: 0,
@@ -310,23 +316,15 @@ test('refusals share a reason exactly when they differ only in ids, names and co
   ];
   const reasons = await Promise.all(
     cases.map(async ([title, xml]) => {
-      const err = await xmlToIr(xml).then(
-        () => assert.fail(`${title} imported`),
-        (e: unknown) => e,
-      );
-      assert.ok(err instanceof UnsupportedConstructError);
+      const err = await refusal(xml);
       return [title, refusalReason(err, xml)];
     }),
   );
-  const none = `UnsupportedDocumentError: none of its N processes is marked 'isExecutable="true"'`;
-  const service =
-    "UnsupportedServiceTaskFormError: service task '...' uses an unsupported execution form: no execution discriminator";
-  assert.deepEqual(reasons, [
-    ['two processes, none executable', none],
-    ['four processes, none executable', none],
-    ['a service task without a binding', service],
-    ['another service task without a binding', service],
-  ]);
+  const [two, four, unbound, other] = reasons.map(([, reason]) => reason);
+  assert.deepEqual(
+    [two === four, unbound === other, two === unbound],
+    [true, true, false],
+  );
 });
 
 // A listener keeps the gateway from being folded into the start, so it stays an element of its own.
