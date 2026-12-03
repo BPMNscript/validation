@@ -3,21 +3,22 @@ import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
+  ElementFailsEveryRunError,
   irToDsl,
   isGateway,
   UnsupportedConstructError,
   xmlToIr,
-  type BpmnProcess,
+  type BpmnDocument,
   type FlowContainer,
 } from '../.tool/bpmnscript/packages/transform/out/index.js';
 import {
-  compareModels,
+  compareDocuments,
   type ElementDifference,
 } from '../.tool/bpmnscript/tests/helpers/model-equivalence.ts';
 // @ts-expect-error bpmn-moddle ships no declarations resolvable from this package
 import { BpmnModdle } from '../.tool/bpmnscript/node_modules/bpmn-moddle/dist/index.js';
-import { classify, type Measurement } from './classify.ts';
-import { deploy, type Engine } from './engine.ts';
+import { alwaysFailsText, classify, type Measurement } from './classify.ts';
+import { deploy, type Deployment, type Engine } from './engine.ts';
 import { cliPath } from './tool.ts';
 
 /** Per child process; a model that hangs the CLI becomes a TOOL_ERROR. */
@@ -30,18 +31,31 @@ export type Inventory = {
   labels: { original: number; preserved: number };
 };
 
+/** The divergence kind of a pair whose import dropped what Operaton reads. */
+export const ENGINE_READ_DROP = 'dropped what Operaton reads';
+
 export type RoundTripResult = {
   measurement: Measurement;
   rebuilt?: string;
   inventory?: Inventory;
-  /** Set only when the comparison left differences; see {@link differenceKinds}. */
+  /**
+   * Set only when the comparison left differences or the import dropped what
+   * Operaton reads; see {@link differenceKinds} and {@link ENGINE_READ_DROP}.
+   */
   differenceKinds?: string[];
-  /** Set when {@link failsAtInsertedGateway} holds for a pair tolerated by `uncontrolled-flow`. */
-  noMatchAtGateway?: true;
-  /** Set when the comparison left differences; see {@link unwarnedDifferences}. */
+  /**
+   * Set whenever a compared pair is divergent; see {@link unwarnedDifferences}.
+   * A drop of what Operaton reads always has its warning, so a pair divergent
+   * only by its drops has 0.
+   */
   unwarnedDifferences?: number;
   printWarnings: number;
   importWarnings: Record<string, number>;
+  /**
+   * Import warnings that report a drop of content Operaton reads. Set on every
+   * result whose first import succeeded, and absent before that.
+   */
+  engineReadDrops?: number;
 };
 
 type Exit = { code: number; stderr: string; timedOut: boolean };
@@ -158,7 +172,9 @@ export function refusalReason(
 
 /**
  * Round-trips one BPMN document through the pinned CLI, `x' = build(parse(x))`,
- * and measures `imp(x)` against `imp(x')`. Files are written to `workDir`.
+ * and measures `imp(x)` against `imp(x')` with `compareDocuments`: every
+ * process pairs with the rebuilt process of its id, and a process without a
+ * partner is a difference. Files are written to `workDir`.
  * `xmlToIr` runs in-process only on a document a timed child already read.
  */
 export async function roundTrip(
@@ -178,6 +194,18 @@ export async function roundTrip(
   try {
     original = await xmlToIr(xml);
   } catch (err) {
+    if (parsed.code === 1 && err instanceof ElementFailsEveryRunError) {
+      // Before the refusal branch below: the error extends UnsupportedConstructError.
+      return {
+        measurement: {
+          kind: 'always-fails',
+          elementId: err.elementId,
+          shape: err.shape,
+        },
+        printWarnings: 0,
+        importWarnings: {},
+      };
+    }
     if (parsed.code === 1 && err instanceof UnsupportedConstructError) {
       return {
         measurement: {
@@ -192,11 +220,17 @@ export async function roundTrip(
     }
     return toolError('import', (err as Error).message);
   }
+  const engineReadDrops = original.warnings.filter(
+    (w) => w.engineReads === true,
+  ).length;
   if (parsed.code === 1) {
-    return toolError(
-      'import',
-      `the CLI refused a document the importer reads: ${parsed.stderr}`,
-    );
+    return {
+      ...toolError(
+        'import',
+        `the CLI refused a document the importer reads: ${parsed.stderr}`,
+      ),
+      engineReadDrops,
+    };
   }
 
   const importWarnings: Record<string, number> = {};
@@ -205,9 +239,12 @@ export async function roundTrip(
   }
   let printed: ReturnType<typeof irToDsl>['warnings'];
   try {
-    printed = irToDsl(original.ir).warnings;
+    printed = irToDsl(original.processes).warnings;
   } catch (err) {
-    return toolError('print', (err as Error).message);
+    return {
+      ...toolError('print', (err as Error).message),
+      engineReadDrops,
+    };
   }
   const printWarnings = printed.length;
   const measured = (
@@ -217,6 +254,7 @@ export async function roundTrip(
     measurement,
     printWarnings,
     importWarnings,
+    engineReadDrops,
     ...rest,
   });
 
@@ -242,9 +280,9 @@ export async function roundTrip(
   }
   const rebuilt = await readFile(join(workDir, 'rebuilt.bpmn'), 'utf8');
 
-  let reimported: BpmnProcess;
+  let reimported: BpmnDocument;
   try {
-    reimported = (await xmlToIr(rebuilt)).ir;
+    reimported = (await xmlToIr(rebuilt)).processes;
   } catch (err) {
     return measured(
       { kind: 'tool-error', step: 'reimport', message: (err as Error).message },
@@ -253,12 +291,11 @@ export async function roundTrip(
   }
 
   try {
-    const report = compareModels(original.ir, reimported);
-    const kinds = differenceKinds(report.differences, original.ir, reimported);
-    const noMatchAtGateway =
-      report.normalizations.some((n) =>
-        n.names.includes('uncontrolled-flow'),
-      ) && failsAtInsertedGateway(original.ir);
+    const report = compareDocuments(original.processes, reimported);
+    const kinds = [
+      ...differenceKinds(report.differences, original.processes, reimported),
+      ...(engineReadDrops > 0 ? [ENGINE_READ_DROP] : []),
+    ].sort();
     const warnedIds = [...original.warnings, ...printed].map(
       (w) => w.elementId,
     );
@@ -267,22 +304,26 @@ export async function roundTrip(
         kind: 'compared',
         level: report.level,
         normalizations: report.normalizations.map((n) => n.names),
-        warned: printWarnings > 0,
+        engineReadDrops,
       },
       {
         rebuilt,
-        inventory: await inventory(original.ir, reimported, xml, rebuilt),
+        inventory: await inventory(
+          original.processes,
+          reimported,
+          xml,
+          rebuilt,
+        ),
         ...(kinds.length > 0 ? { differenceKinds: kinds } : {}),
-        ...(report.differences.length > 0
+        ...(report.differences.length > 0 || engineReadDrops > 0
           ? {
               unwarnedDifferences: unwarnedDifferences(
                 report.differences,
-                original.ir,
+                original.processes,
                 warnedIds,
               ),
             }
           : {}),
-        ...(noMatchAtGateway ? { noMatchAtGateway: true as const } : {}),
       },
     );
   } catch (err) {
@@ -296,11 +337,15 @@ export async function roundTrip(
 /**
  * Round-trips `xml` in a scratch directory, deploys the rebuild as
  * `rebuildName`, and returns the result-row fields the engine stages share.
+ * `original` is the stage's deployment of `xml`. A rebuild deploys only when
+ * it yields at least as many process definitions as the original: one that
+ * loses a process the engine would have run has not reproduced the model.
  */
 export async function roundTripRow(
   engine: Engine,
   xml: string,
   rebuildName: string,
+  original: Deployment,
 ) {
   const workDir = await mkdtemp(join(tmpdir(), 'roundtrip-'));
   try {
@@ -309,22 +354,44 @@ export async function roundTripRow(
       rt.rebuilt === undefined
         ? undefined
         : await deploy(engine, rt.rebuilt, rebuildName);
-    const m = rt.measurement;
+    const short =
+      rebuild?.deployed === true && rebuild.definitions < original.definitions;
+    const rebuildDeploys = rebuild && rebuild.deployed && !short;
+    const rebuildError = short
+      ? `deployed ${rebuild.definitions} of the original's ${original.definitions} process definitions`
+      : rebuild?.error;
+    const m: Measurement = demoteUndeployed(
+      rt.measurement.kind === 'compared'
+        ? { ...rt.measurement, rebuildDeploys }
+        : rt.measurement,
+      original,
+    );
+    const verdict = classify(m);
+    const refused = m.kind === 'compared' && verdict.category === 'TOOL_ERROR';
     return {
-      ...classify(m),
-      rebuildDeploys: rebuild?.deployed,
-      rebuildError: rebuild?.error,
+      ...verdict,
+      rebuildDeploys,
+      rebuildError,
+      originalDefinitions: original.definitions,
+      rebuildDefinitions: rebuild?.definitions,
       level: m.kind === 'compared' ? m.level : undefined,
       construct: m.kind === 'refused' ? m.construct : undefined,
       reason: m.kind === 'refused' ? m.reason : undefined,
-      step: m.kind === 'tool-error' ? m.step : undefined,
-      message:
-        m.kind === 'refused' || m.kind === 'tool-error' ? m.message : undefined,
+      shape: m.kind === 'always-fails' ? m.shape : undefined,
+      elementId: m.kind === 'always-fails' ? m.elementId : undefined,
+      step: refused ? 'deploy' : m.kind === 'tool-error' ? m.step : undefined,
+      message: refused
+        ? rebuildError
+        : m.kind === 'always-fails'
+          ? alwaysFailsText(m.elementId, m.shape)
+          : m.kind === 'refused' || m.kind === 'tool-error'
+            ? m.message
+            : undefined,
       importWarnings: rt.importWarnings,
       printWarnings: rt.printWarnings,
+      engineReadDrops: rt.engineReadDrops,
       inventory: rt.inventory,
       differenceKinds: rt.differenceKinds,
-      noMatchAtGateway: rt.noMatchAtGateway,
       unwarnedDifferences: rt.unwarnedDifferences,
     };
   } finally {
@@ -333,24 +400,17 @@ export async function roundTripRow(
 }
 
 /**
- * Whether some step leaves only through conditioned flows and names no default,
- * so a run where no condition holds stops there. The rebuild routes those flows
- * through an inserted inclusive gateway: the run stops at the same point and
- * rolls back the same way, but Operaton's error is ENGINE-02004 naming the
- * gateway instead of ENGINE-02006 naming the step.
+ * ALWAYS_FAILS claims an original that deploys. One the engine refuses (a
+ * stage that does not gate on the deployment, MIWG) stays an ordinary refusal.
  */
-export function failsAtInsertedGateway(ir: FlowContainer): boolean {
-  return containers(ir).some((c) =>
-    c.flowElements.some((el) => {
-      if (isGateway(el)) return false;
-      const out = c.sequenceFlows.filter((sf) => sf.sourceRef === el.id);
-      return (
-        out.length > 0 &&
-        out.every((sf) => sf.conditionExpression !== undefined) &&
-        !('defaultFlowId' in el && el.defaultFlowId !== undefined)
-      );
-    }),
-  );
+function demoteUndeployed(m: Measurement, original: Deployment): Measurement {
+  if (m.kind !== 'always-fails' || original.deployed) return m;
+  return {
+    kind: 'refused',
+    construct: 'ElementFailsEveryRunError',
+    reason: `ElementFailsEveryRunError: ${m.shape}`,
+    message: alwaysFailsText(m.elementId, m.shape),
+  };
 }
 
 function containers(c: FlowContainer): FlowContainer[] {
@@ -361,6 +421,9 @@ function containers(c: FlowContainer): FlowContainer[] {
     ),
   ];
 }
+
+const everyContainer = (document: BpmnDocument): FlowContainer[] =>
+  document.flatMap(containers);
 
 /**
  * The element kind a difference key names. A key is an id of either side, or,
@@ -388,18 +451,18 @@ function kindOfKey(key: string, kinds: Map<string, string>): string {
  * `<kind>.<field path>` for a field that differs, and `only-a:<kind>` or
  * `only-b:<kind>` for an element only the original (`a`) or only the rebuild
  * (`b`) has. A container's own fields are keyed by the container itself, so
- * the process's are `process.<field path>`.
+ * a process's are `process.<field path>`, and a process one side lacks is
+ * `only-a:process` or `only-b:process`.
  */
 export function differenceKinds(
   differences: readonly ElementDifference[],
-  a: BpmnProcess,
-  b: BpmnProcess,
+  a: BpmnDocument,
+  b: BpmnDocument,
 ): string[] {
-  const kinds = new Map<string, string>([
-    [a.id, 'process'],
-    [b.id, 'process'],
-  ]);
-  for (const c of [...containers(a), ...containers(b)]) {
+  const kinds = new Map<string, string>(
+    [...a, ...b].map((p) => [p.id, 'process']),
+  );
+  for (const c of [...everyContainer(a), ...everyContainer(b)]) {
     for (const el of c.flowElements) kinds.set(el.id, el.kind);
     for (const f of c.sequenceFlows) kinds.set(f.id, 'sequenceFlow');
   }
@@ -446,10 +509,10 @@ function idsIn(key: string, known: readonly string[]): string[] {
  */
 export function unwarnedDifferences(
   differences: readonly ElementDifference[],
-  original: BpmnProcess,
+  original: BpmnDocument,
   warnedIds: readonly string[],
 ): number {
-  const all = containers(original);
+  const all = everyContainer(original);
   const elements = all.flatMap((c) => c.flowElements);
   const flows = all.flatMap((c) => c.sequenceFlows);
   const named = new Set<string>();
@@ -466,7 +529,7 @@ export function unwarnedDifferences(
     }
   }
   const known = [
-    original.id,
+    ...original.map((p) => p.id),
     ...elements.map((e) => e.id),
     ...flows.map((f) => f.id),
   ];
@@ -525,13 +588,13 @@ const rootElements = (definitions: any): any[] =>
  *   `labels` counts every other original name and how many survive.
  */
 export async function inventory(
-  a: BpmnProcess,
-  b: BpmnProcess,
+  a: BpmnDocument,
+  b: BpmnDocument,
   originalXml: string,
   rebuiltXml: string,
 ): Promise<Inventory> {
-  const ids = (p: BpmnProcess) =>
-    containers(p).flatMap((c) => [
+  const ids = (d: BpmnDocument) =>
+    everyContainer(d).flatMap((c) => [
       ...c.flowElements.map((el) => el.id),
       ...c.sequenceFlows.map((f) => f.id),
     ]);

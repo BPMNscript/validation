@@ -1,30 +1,33 @@
 # Stage notation
 
-- Run: 2026-10-19T21:52:54.019Z
-- BPMNscript: v0.1.1 4989a312f8a63b55fe801ba94320f4c6a74d3611
-- Evaluation repository: 82231f056bb518acaff1131b6f0bcd1a2e6287c2
+- Run: 2026-12-03T17:59:11.560Z
+- BPMNscript: v0.3.0 c9658f810b02a80e5b3880c3b8356520f3ee8949
+- Evaluation repository: 349ba0e4af6253821db6419be2e27d1cb07da0f4
 
-Non-whitespace characters of each example program, comments included, and of its compiled XML without the `BPMNDiagram` element.
+Non-whitespace characters of each example program, comments included, and of its compiled XML without the `BPMNDiagram` and `collaboration` elements.
 
 | Measure | Value |
 | --- | ---: |
-| Programs | 32 |
-| Shorter than their XML | 32 |
-| Median ratio XML / source | 6.78 |
+| Programs | 35 |
+| Shorter than their XML | 35 |
+| Median ratio XML / source | 6.68 |
 | Smallest ratio | 3.42 (example/outage-notice) |
 | Largest ratio | 15.63 (example/parallel-approval) |
-| Source characters, all programs | 17911 |
-| XML characters, all programs | 119144 |
+| Source characters, all programs | 20064 |
+| XML characters, all programs | 128848 |
 
 | Program | Source | XML | Ratio |
 | --- | ---: | ---: | ---: |
 | example/outage-notice | 453 | 1548 | 3.42 |
-| example/engine-extensions | 994 | 3787 | 3.81 |
+| example/engine-extensions | 986 | 3778 | 3.83 |
 | example/card-charge | 688 | 2641 | 3.84 |
 | example/task-kinds | 661 | 2641 | 4.00 |
+| example/price-quote | 527 | 2135 | 4.05 |
+| example/travel-saga | 1087 | 4813 | 4.43 |
 | example/charge-with-recovery | 600 | 2728 | 4.55 |
 | example/scheduled-audit | 309 | 1458 | 4.72 |
 | example/purchasing | 315 | 1541 | 4.89 |
+| example/order-billing | 547 | 2765 | 5.05 |
 | example/nightly-report | 739 | 3846 | 5.20 |
 | example/plan-selection | 318 | 1676 | 5.27 |
 | example/empty-batch | 259 | 1400 | 5.41 |

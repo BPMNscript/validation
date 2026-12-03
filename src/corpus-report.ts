@@ -1,5 +1,18 @@
-import { CATEGORIES, TOLERANCES, type Category } from './classify.ts';
-import { NO_MATCH, tolerance, WARNED_DIVERGENCE, type Row } from './report.ts';
+import {
+  CATEGORIES,
+  inRate,
+  TOLERANCES,
+  type Category,
+  type RatedCategory,
+} from './classify.ts';
+import {
+  PASS_RATE,
+  share,
+  tolerance,
+  WARNED_DIVERGENCE,
+  type Row,
+} from './report.ts';
+import { ALWAYS_FAILING_SHAPES } from '../.tool/bpmnscript/packages/transform/out/index.js';
 import { BANDS } from './screen.ts';
 
 /** A row of the corpus stage: one distinct content (SHA-1) of the frame that passed the prefilter. */
@@ -19,7 +32,7 @@ export type CorpusRow = Row & {
 type Counts = { raw: number; sha1: number; structural: number };
 
 /** The categories a deployable row can end in. */
-const MEASURED = CATEGORIES.filter((c) => c !== 'INVALID_INPUT');
+const MEASURED = CATEGORIES.filter(inRate);
 const EXCEPTIONS = Object.keys(TOLERANCES).filter(
   (n) => TOLERANCES[n]!.exception,
 );
@@ -60,14 +73,15 @@ export function structuralUnits(rows: readonly CorpusRow[]) {
 }
 
 /**
- * The counting core: the deployable population and its categories, exceptions
- * and size bands at three levels. Raw weights each content by its frame
+ * The counting core: the deployable population and its categories, passes,
+ * exceptions and size bands at three levels. Raw weights each content by its frame
  * copies, SHA-1 counts contents, structural counts the units of
- * {@link structuralUnits}. `INVALID_INPUT` rows are outside the population and
- * every denominator.
+ * {@link structuralUnits}. `INVALID_INPUT` and `ALWAYS_FAILS` rows are outside
+ * the population and every denominator; neither has a structural key, since
+ * the importer reads neither.
  */
 export function levels(all: readonly CorpusRow[]) {
-  const rows = all.filter((r) => r.category !== 'INVALID_INPUT');
+  const rows = all.filter((r) => inRate(r.category));
   const { units, merged, split } = structuralUnits(rows);
   // Members of a unit share category, exceptions and band, so testing the first tests them all.
   const at = (p: (r: CorpusRow) => boolean): Counts => ({
@@ -75,20 +89,21 @@ export function levels(all: readonly CorpusRow[]) {
     sha1: rows.filter(p).length,
     structural: units.filter((u) => p(u[0]!)).length,
   });
-  const invalid = all.filter((r) => r.category === 'INVALID_INPUT');
+  const outside = (c: Category) => {
+    const hit = all.filter((r) => r.category === c);
+    return { raw: hit.reduce((n, r) => n + r.copies, 0), sha1: hit.length };
+  };
   return {
     population: at(() => true),
-    invalid: {
-      raw: invalid.reduce((n, r) => n + r.copies, 0),
-      sha1: invalid.length,
-    },
+    invalid: outside('INVALID_INPUT'),
+    alwaysFails: outside('ALWAYS_FAILS'),
     categories: Object.fromEntries(
       MEASURED.map((c) => [c, at((r) => r.category === c)]),
-    ) as Record<Exclude<Category, 'INVALID_INPUT'>, Counts>,
+    ) as Record<RatedCategory, Counts>,
     exceptions: Object.fromEntries(
       EXCEPTIONS.map((n) => [n, at((r) => r.exceptions.includes(n))]),
     ),
-    noMatchAtGateway: at((r) => r.noMatchAtGateway === true),
+    passes: at(PASS_RATE[1]),
     bands: Object.fromEntries(
       BANDS.map((b) => [
         b,
@@ -102,10 +117,6 @@ export function levels(all: readonly CorpusRow[]) {
     split,
   };
 }
-
-const pct = (n: number, total: number) =>
-  total === 0 ? '-' : `${((100 * n) / total).toFixed(1)}%`;
-const share = (n: number, total: number) => `${n} (${pct(n, total)})`;
 
 const table = (head: string[], lines: (string | number)[][]) =>
   [
@@ -161,7 +172,7 @@ export function render(all: Row[], inputs: Record<string, unknown>): string {
   const rows = all as CorpusRow[];
   const { frame, acquisition, decay, screening } = inputs as Inputs;
   const l = levels(rows);
-  const population = rows.filter((r) => r.category !== 'INVALID_INPUT');
+  const population = rows.filter((r) => inRate(r.category));
   const { repositories: rep, artifacts: art } = decay;
   const source = frame.source.doi
     ? `${frame.source.doi} (version ${frame.source.version})`
@@ -183,10 +194,17 @@ export function render(all: Row[], inputs: Record<string, unknown>): string {
     inventoried.reduce((n, r) => n + f(r) * (weighted ? r.copies : 1), 0);
   const labels = (w: boolean) =>
     `${sum((r) => inv(r).labels.preserved, w)} of ${sum((r) => inv(r).labels.original, w)}`;
-  const equivalent = population.filter(
-    (r) =>
-      r.category === 'EQUIVALENT' || r.category === 'EQUIVALENT_BY_EXCEPTION',
-  );
+  const atRawAndSha1 = ([label, p]: [string, (r: Row) => boolean]) => {
+    const hit = population.filter(p);
+    return [
+      label,
+      share(
+        hit.reduce((n, r) => n + r.copies, 0),
+        l.population.raw,
+      ),
+      share(hit.length, l.population.sha1),
+    ];
+  };
   const optional = (title: string, head: string[], lines: unknown[][]) =>
     lines.length === 0
       ? []
@@ -238,8 +256,15 @@ export function render(all: Row[], inputs: Record<string, unknown>): string {
           .filter(([reason]) => reason !== 'prefiltered')
           .map(([reason, n]) => [`screened out: ${reason}`, n]),
         ['Prefiltered', screening.prefiltered!],
-        ['Deployed as written (population)', l.population.sha1],
         ['Not deployed (INVALID_INPUT)', l.invalid.sha1],
+        [
+          'Contains an element Operaton fails on whenever a run reaches it (ALWAYS_FAILS)',
+          l.alwaysFails.sha1,
+        ],
+        [
+          'Deployed, sent through the round trip (population)',
+          l.population.sha1,
+        ],
       ],
     ),
     '## Outcomes',
@@ -254,29 +279,19 @@ export function render(all: Row[], inputs: Record<string, unknown>): string {
         ['Total', l.population.raw, l.population.sha1, l.population.structural],
       ],
     ),
+    // The pass rate depends on the category alone, which every member of a
+    // structural unit shares.
+    table(
+      ['Pass rate', 'Raw', 'SHA-1', 'Structural'],
+      [[PASS_RATE[0], ...triple(l.passes)]],
+    ),
     table(
       ['Exception', 'Raw', 'SHA-1', 'Structural'],
-      [
-        ...EXCEPTIONS.map((n) => [tolerance(n), ...triple(l.exceptions[n]!)]),
-        [NO_MATCH, ...triple(l.noMatchAtGateway)],
-      ],
+      EXCEPTIONS.map((n) => [tolerance(n), ...triple(l.exceptions[n]!)]),
     ),
-    // A structural group can mix warnings, which its key does not cover, so
-    // these counts stop at SHA-1.
-    table(
-      ['Divergence', 'Raw', 'SHA-1'],
-      WARNED_DIVERGENCE.map(([label, p]) => {
-        const hit = population.filter(p);
-        return [
-          label,
-          share(
-            hit.reduce((n, r) => n + r.copies, 0),
-            l.population.raw,
-          ),
-          share(hit.length, l.population.sha1),
-        ];
-      }),
-    ),
+    // A unit can mix warnings, which its key does not cover, so the divergence
+    // split stops at SHA-1.
+    table(['Divergence', 'Raw', 'SHA-1'], WARNED_DIVERGENCE.map(atRawAndSha1)),
     '## Size bands',
     '',
     table(
@@ -303,6 +318,24 @@ export function render(all: Row[], inputs: Record<string, unknown>): string {
         ['Groups split because their members disagree', l.split],
       ],
     ),
+    '## Always fails',
+    '',
+    'Originals that deploy but contain an element Operaton fails on whenever a run reaches it, filtered out before the round trip and outside every rate.',
+    '',
+    table(
+      ['Always fails, by shape', 'Raw', 'SHA-1', 'First row'],
+      ALWAYS_FAILING_SHAPES.map((shape) => {
+        const hit = rows.filter(
+          (r) => r.category === 'ALWAYS_FAILS' && r.shape === shape,
+        );
+        return [
+          shape,
+          hit.reduce((n, r) => n + r.copies, 0),
+          hit.length,
+          hit[0] ? String(hit[0].message) : '-',
+        ];
+      }),
+    ),
     ...optional(
       'Refusals',
       ['Refusal', 'Raw', 'SHA-1'],
@@ -321,11 +354,6 @@ export function render(all: Row[], inputs: Record<string, unknown>): string {
       byLabel(population, (r) =>
         r.category === 'TOOL_ERROR' ? [String(r.step)] : [],
       ),
-    ),
-    ...optional(
-      'Rebuild deploys among equivalent rows',
-      ['Rebuild deploys', 'Raw', 'SHA-1'],
-      byLabel(equivalent, (r) => [r.rebuildDeploys ? 'yes' : 'no']),
     ),
     '## Information loss',
     '',

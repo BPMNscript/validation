@@ -22,9 +22,9 @@ import { corpusBlob, readResults } from './inputs.ts';
 import { mdTable, share } from './table.ts';
 
 const MARKER = '// unstructured region: hand-repair required';
-const DROPPED = new RegExp(`^${MARKER} \\(dropped edge into (.+)\\)$`);
+const DROPPED = new RegExp(`^${MARKER} \\(route into '(.+)' left out\\)$`);
 const DEGRADED = new RegExp(
-  `^${MARKER} \\(split (.+) degraded to jumps; was ([\\w-]+)\\)$`,
+  `^${MARKER} \\(split '(.+)' printed as jumps, was ([\\w-]+)\\)$`,
 );
 const FLOW_CONTAINERS = ['process', 'subprocess', 'transaction'];
 
@@ -45,15 +45,19 @@ export function scan(source: string) {
   const gotos: Placement[] = [];
   const markers: Marker[] = [];
   let pending: number | undefined;
-  let fence = false;
+  // The text before an open fence; a fenced condition opens its block after the closing ticks.
+  let fence: string | undefined;
   for (const [n, raw] of source.split('\n').entries()) {
-    const line = raw.trim();
+    let line = raw.trim();
     const ticks = line.split('```').length - 1;
-    if (fence) {
-      if (ticks % 2) fence = false;
+    if (fence !== undefined) {
+      if (ticks % 2 === 0) continue;
+      line = fence + line.slice(line.lastIndexOf('```') + 3);
+      fence = undefined;
+    } else if (ticks % 2) {
+      fence = line.slice(0, line.indexOf('```'));
       continue;
     }
-    if (ticks % 2) fence = true;
     const depth = stack.length;
     if (line.startsWith(MARKER)) {
       const degraded = DEGRADED.exec(line);
@@ -71,9 +75,12 @@ export function scan(source: string) {
       const closed = stack.pop();
       if (closed === undefined)
         throw new Error(`unbalanced close at line ${n + 1}`);
-      // `} else {` continues the chain it closes.
+      // `} else {` continues the chain it closes; a bare `} {` opens the body after a listener block.
       if (line.endsWith('{'))
-        stack.push({ keyword: 'else', degraded: closed.degraded });
+        stack.push({
+          keyword: line.slice(1, -1).trim().split(/\s+/)[0] || closed.keyword,
+          degraded: closed.degraded,
+        });
       else if (pending !== undefined && pending > stack.length)
         pending = undefined;
       continue;
@@ -99,7 +106,8 @@ export function scan(source: string) {
       });
     if (degradedHere) pending = undefined;
   }
-  if (stack.length > 0 || fence) throw new Error('unbalanced at end of source');
+  if (stack.length > 0 || fence !== undefined)
+    throw new Error('unbalanced at end of source');
   return { gotos, markers };
 }
 
@@ -400,7 +408,7 @@ async function spotCheck(): Promise<string> {
   const lines: string[][] = [];
   for (const e of entries) {
     const xml = readFileSync(corpusBlob(e.sha1), 'utf8');
-    const { gotos } = scan(irToDsl((await xmlToIr(xml)).ir).source);
+    const { gotos } = scan(irToDsl((await xmlToIr(xml)).processes).source);
     if (new Set(gotos).size !== 1 || gotos[0] !== e.placement)
       throw new Error(`${e.sha1} no longer has only ${e.placement} gotos`);
     lines.push([e.sha1, PLACEMENT_NAMES[e.placement], e.verdict]);
@@ -423,7 +431,9 @@ export async function run() {
     for (const [i, input] of all.entries()) {
       if (i % 500 === 0) process.stderr.write(`[${i}/${all.length}]\n`);
       const xml = await input.xml();
-      const { gotos, markers } = scan(irToDsl((await xmlToIr(xml)).ir).source);
+      const { gotos, markers } = scan(
+        irToDsl((await xmlToIr(xml)).processes).source,
+      );
       const degraded: Record<string, number> = {};
       for (const m of markers)
         if (m.kind === 'degraded') degraded[m.was] = (degraded[m.was] ?? 0) + 1;

@@ -2,6 +2,8 @@
 {"key":"golden/boundary-events","valid":false,"violations":{"REF_EXISTENCE":1,"EXT.128":2},"executable":["true"]}
 {"key":"golden/branch-and-race","valid":false,"violations":{"EXT.128":2},"executable":["true"]}
 {"key":"golden/compensation","valid":true,"violations":{},"executable":["true"]}
+{"key":"golden/compensation-steps","valid":false,"violations":{"EXT.135":1,"EXT.143":1,"EXT.144":1,"EXT.067":1},"executable":["true"]}
+{"key":"golden/connector","valid":false,"violations":{"EXT.128":1},"executable":["true"]}
 {"key":"golden/documentation","valid":false,"violations":{"REF_EXISTENCE":1},"executable":["true"]}
 {"key":"golden/engine-attributes","valid":false,"violations":{"REF_EXISTENCE":1,"EXT.128":1},"executable":["true"]}
 {"key":"golden/event-handlers","valid":false,"violations":{"EXT.135":2},"executable":["true"]}
@@ -19,8 +21,11 @@
 {"key":"golden/mail-and-shell","valid":true,"violations":{},"executable":["true"]}
 {"key":"golden/multiple-starts","valid":false,"violations":{"EXT.128":2},"executable":["true"]}
 {"key":"golden/nested-subprocess","valid":true,"violations":{},"executable":["true"]}
+{"key":"golden/process-settings","valid":false,"violations":{"EXT.128":1},"executable":["true"]}
 {"key":"golden/repetition","valid":false,"violations":{"REF_EXISTENCE":1,"EXT.067":6},"executable":["true"]}
 {"key":"golden/review-loop","valid":false,"violations":{"REF_TYPE":1},"executable":["true"]}
+{"key":"golden/script-conditions","valid":false,"violations":{"EXT.013":1},"executable":["true"]}
+{"key":"golden/script-resources","valid":true,"violations":{},"executable":["true"]}
 {"key":"golden/task-kinds","valid":false,"violations":{"EXT.128":2},"executable":["true"]}
 {"key":"golden/transactions","valid":false,"violations":{"EXT.135":1,"EXT.067":1},"executable":["true"]}
 {"key":"golden/unstructured-goto","valid":true,"violations":{},"executable":["true"]}

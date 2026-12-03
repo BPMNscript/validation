@@ -1,6 +1,7 @@
 import { execFile, spawn } from 'node:child_process';
 import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
+import { register } from 'node:module';
+import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 
@@ -8,17 +9,31 @@ const run = promisify(execFile);
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
-/** Absolute path of the pinned BPMNscript checkout (gitignored). */
-export const TOOL_DIR = join(ROOT, '.tool', 'bpmnscript');
+const PINNED_DIR = join(ROOT, '.tool', 'bpmnscript');
+const CLI = join('packages', 'cli', 'bin', 'cli.js');
+
+/**
+ * Absolute path of the BPMNscript checkout every stage reads: the pinned one
+ * (gitignored), or the local one after `selectTool`. Live bindings: read them
+ * at use, not at module load.
+ */
+export let TOOL_DIR = PINNED_DIR;
 
 /** Absolute path of the built command line interface inside the checkout. */
-export const cliPath = join(TOOL_DIR, 'packages', 'cli', 'bin', 'cli.js');
+export let cliPath = join(PINNED_DIR, CLI);
 
-export type ToolProvenance = { sha: string; tag: string | null };
+/** `local` and `dirty` are set only for a checkout given with `--tool`. */
+export type ToolProvenance = {
+  sha: string;
+  tag: string | null;
+  local?: string;
+  dirty?: boolean;
+};
 
 type Pin = { repo: string; sha: string; tag: string | null };
 
-const BUILD_MARKER = join(TOOL_DIR, 'packages', 'transform', 'out', 'index.js');
+const BUILD_MARKER_PATH = join('packages', 'transform', 'out', 'index.js');
+const BUILD_MARKER = join(PINNED_DIR, BUILD_MARKER_PATH);
 
 /**
  * The commit the checkout was last built at, kept outside its tracked tree. It
@@ -71,9 +86,9 @@ async function cloneSource(pin: Pin): Promise<string> {
   return pin.repo;
 }
 
-async function exactTag(): Promise<string | null> {
+async function exactTag(cwd = TOOL_DIR): Promise<string | null> {
   try {
-    return await git(['describe', '--exact-match', '--tags', 'HEAD']);
+    return await git(['describe', '--exact-match', '--tags', 'HEAD'], cwd);
   } catch {
     return null;
   }
@@ -144,6 +159,82 @@ export async function ensureTool(): Promise<ToolProvenance> {
   }
 
   return { sha: pin.sha, tag: await exactTag() };
+}
+
+/** The header wording for a tool: the pinned commit, or a local checkout with its state. */
+export function describeTool(tool: ToolProvenance): string {
+  if (tool.local === undefined) return `${tool.tag ?? 'untagged'} ${tool.sha}`;
+  const state = [
+    ...(tool.tag === null ? [] : [`tag ${tool.tag}`]),
+    ...(tool.dirty ? ['dirty'] : []),
+  ].join(', ');
+  return `local checkout ${tool.local} at ${tool.sha}${state === '' ? '' : ` (${state})`}`;
+}
+
+/** Reads what a built local checkout is at; refuses one that is not built. */
+export async function inspectLocalTool(path: string): Promise<ToolProvenance> {
+  const dir = resolve(path);
+  if (!existsSync(join(dir, BUILD_MARKER_PATH))) {
+    throw new Error(
+      `${dir} is not built (${BUILD_MARKER_PATH} is missing); run npm ci and npm run build there`,
+    );
+  }
+  return {
+    sha: await git(['rev-parse', 'HEAD'], dir),
+    tag: await exactTag(dir),
+    local: dir,
+    dirty: (await git(['status', '--porcelain'], dir)) !== '',
+  };
+}
+
+/**
+ * Splits the `--out` and `--tool` flags off a stage or analysis command line.
+ * A local checkout must write outside the committed `results/`, which hold the
+ * pinned measurement, so it needs an explicit `--out`.
+ */
+export function parseRunArgs(
+  rest: string[],
+  defaultOut: string,
+): { out: string; args: string[]; toolPath: string | undefined } {
+  const take = (flag: string, args: string[]) => {
+    const at = args.indexOf(flag);
+    if (at < 0) return { value: undefined, args };
+    if (args[at + 1] === undefined) throw new Error(`${flag} needs a value`);
+    return { value: resolve(args[at + 1]!), args: args.toSpliced(at, 2) };
+  };
+  const outFlag = take('--out', rest);
+  const toolFlag = take('--tool', outFlag.args);
+  if (toolFlag.value !== undefined) {
+    if (outFlag.value === undefined)
+      throw new Error('--tool needs --out, outside the committed results');
+    if (!relative(join(ROOT, 'results'), outFlag.value).startsWith('..'))
+      throw new Error(
+        `--tool must not write into the committed results: ${outFlag.value}`,
+      );
+  }
+  return {
+    out: outFlag.value ?? defaultOut,
+    args: toolFlag.args,
+    toolPath: toolFlag.value,
+  };
+}
+
+/**
+ * The tool every stage reads: the pinned build, or the local checkout at
+ * `toolPath`, with no clone, build or pin check. Imports of the pinned path
+ * are redirected to the local checkout (see `tool-hooks.ts`).
+ */
+export async function selectTool(
+  toolPath: string | undefined,
+): Promise<ToolProvenance> {
+  if (toolPath === undefined) return ensureTool();
+  const tool = await inspectLocalTool(toolPath);
+  TOOL_DIR = resolve(toolPath);
+  cliPath = join(TOOL_DIR, CLI);
+  register('./tool-hooks.ts', import.meta.url, {
+    data: TOOL_DIR,
+  });
+  return tool;
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {

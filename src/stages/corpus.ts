@@ -157,9 +157,10 @@ async function structure(
   xml: string,
   row: { construct?: string; step?: string; category: string },
 ): Promise<string | null> {
-  if (row.construct !== undefined) return null;
+  if (row.construct !== undefined || row.category === 'ALWAYS_FAILS')
+    return null;
   if (row.category === 'TOOL_ERROR' && row.step === 'import') return null;
-  return structuralKey((await xmlToIr(xml)).ir);
+  return structuralKey((await xmlToIr(xml)).processes);
 }
 
 export async function run(ctx: { engine?: Engine; args: string[] }) {
@@ -221,7 +222,7 @@ export async function run(ctx: { engine?: Engine; args: string[] }) {
       });
       continue;
     }
-    const r = await roundTripRow(engine, xml, `${key} rebuilt`);
+    const r = await roundTripRow(engine, xml, `${key} rebuilt`, written);
     rows.push({
       ...base,
       deploysAsWritten: true,

@@ -3,7 +3,7 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
-import { classify, type Measurement } from '../classify.ts';
+import { classify, inRate, type Measurement } from '../classify.ts';
 import { sharedTables, tolerance, type Row } from '../report.ts';
 import { TOOL_DIR } from '../tool.ts';
 
@@ -17,7 +17,8 @@ const ORDERINGS = {
 } as const;
 type Ordering = keyof typeof ORDERINGS;
 
-const DEFAULT_SEEDS = '1-2000';
+/** The seed range a run without `--seeds` covers; the README states it. */
+export const DEFAULT_SEEDS = '1-2000';
 
 /** One line of the fuzz suite's `results.jsonl`, as far as this stage reads it. */
 export type FuzzRow = {
@@ -30,13 +31,23 @@ export type FuzzRow = {
     comparison?: 'same' | 'canonical' | 'restructured' | 'changed';
     normalizations?: string[][];
     printWarningCategories: string[];
+    importWarningCategories: string[];
     secondPassStable?: boolean;
+    /** Present only when the first import succeeded. */
+    engineReadDrops?: number;
   };
 };
 
 function measure(r: FuzzRow): Measurement {
   const o = r.outcome;
   if (!o) return { kind: 'invalid-input', reason: 'generated program invalid' };
+  // A compared row always reached its first import, so a missing count is a
+  // fuzz-suite defect, not a row without drops.
+  const drops = (): number => {
+    if (o.engineReadDrops === undefined)
+      throw new Error(`${o.cls} seed ${r.seed} carries no engine-read drops`);
+    return o.engineReadDrops;
+  };
   switch (o.cls) {
     case 'crash':
     case 'timeout':
@@ -44,18 +55,12 @@ function measure(r: FuzzRow): Measurement {
     case 'dsl-invalid':
       return { kind: 'tool-error', step: o.cls, message: o.symptom };
     case 'silent-change':
-      return {
-        kind: 'compared',
-        level: 'changed',
-        normalizations: [],
-        warned: false,
-      };
     case 'warned-restructuring':
       return {
         kind: 'compared',
         level: 'changed',
         normalizations: [],
-        warned: true,
+        engineReadDrops: drops(),
       };
     case 'clean':
       if (!o.comparison)
@@ -64,7 +69,7 @@ function measure(r: FuzzRow): Measurement {
         kind: 'compared',
         level: o.comparison,
         normalizations: o.normalizations ?? [],
-        warned: o.printWarningCategories.length > 0,
+        engineReadDrops: drops(),
       };
     default:
       throw new Error(`unknown fuzz class ${o.cls} (seed ${r.seed})`);
@@ -86,6 +91,13 @@ export function toRow(ordering: Ordering, r: FuzzRow): Row {
     ...(o?.comparison && { level: o.comparison }),
     ...(o && o.symptom !== 'clean' && { symptom: o.symptom }),
     printWarnings: o?.printWarningCategories ?? [],
+    ...(o && {
+      warned:
+        o.printWarningCategories.length + o.importWarningCategories.length > 0,
+    }),
+    ...(o?.engineReadDrops !== undefined && {
+      engineReadDrops: o.engineReadDrops,
+    }),
     ...(o?.secondPassStable !== undefined && {
       secondPassStable: o.secondPassStable,
     }),
@@ -189,7 +201,7 @@ export function render(rows: Row[]): string {
 }
 
 function section(ordering: string, rows: Row[]): string {
-  const valid = rows.filter((r) => r.category !== 'INVALID_INPUT');
+  const valid = rows.filter((r) => inRate(r.category));
   const cleanPrint = valid.filter(
     (r) => r.cls === 'clean' && (r.printWarnings as string[]).length === 0,
   ).length;

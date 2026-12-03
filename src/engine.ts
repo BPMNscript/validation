@@ -33,7 +33,7 @@ export const ENGINE_ADDITIONS = engineAdditions(DOCKERFILE);
 
 /**
  * The stock image enforces a history time to live on every process, which would refuse
- * originals that merely lack one. The image reads Spring properties from the environment,
+ * originals that merely lack one, and rebuilds that keep the absence. The image reads Spring properties from the environment,
  * so this switches the check off without a custom plugin. Recorded in run.json.
  */
 export const ENGINE_ENV = {

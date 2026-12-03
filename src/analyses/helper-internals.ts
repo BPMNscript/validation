@@ -13,21 +13,41 @@ export type HelperInternals = {
 };
 
 /**
+ * The helper and every sibling it imports through `./`, keyed by file name.
+ * The copy lives outside the checkout, where no workspace package resolves, so
+ * each `@bpmn-script/<name>` import points at that package's build in the
+ * pinned checkout.
+ */
+async function helperSources(dir: string, entry: string) {
+  const sources = new Map<string, string>();
+  const pending = [entry];
+  for (let name = pending.pop(); name !== undefined; name = pending.pop()) {
+    if (sources.has(name)) continue;
+    const source = (await readFile(join(dir, name), 'utf8')).replace(
+      /(['"])@bpmn-script\/([\w-]+)\1/g,
+      (_, quote: string, pkg: string) =>
+        quote +
+        pathToFileURL(join(TOOL_DIR, 'packages', pkg, 'out', 'index.js')).href +
+        quote,
+    );
+    sources.set(name, source);
+    for (const [, sibling] of source.matchAll(/from (?:'|")\.\/([^'"]+)/g))
+      pending.push(sibling!);
+  }
+  return sources;
+}
+
+/**
  * The helper keeps `reduce` and `canonicalExpressions` private, and differences
  * are only readable on the reduced models. This loads the helper's own source
  * from a scratch copy with them exported, leaving the checkout untouched.
  */
 export async function loadHelperInternals(): Promise<HelperInternals> {
-  const tests = join(TOOL_DIR, 'tests', 'helpers');
-  const transform = pathToFileURL(
-    join(TOOL_DIR, 'packages', 'transform', 'out', 'index.js'),
-  ).href;
-  const language = pathToFileURL(
-    join(TOOL_DIR, 'packages', 'language', 'out', 'index.js'),
-  ).href;
-  const normalizer = (await readFile(join(tests, 'normalize-ir.ts'), 'utf8'))
-    .replaceAll("'@bpmn-script/transform'", `'${transform}'`)
-    .replaceAll("'@bpmn-script/language'", `'${language}'`)
+  const sources = await helperSources(
+    join(TOOL_DIR, 'tests', 'helpers'),
+    'model-equivalence.ts',
+  );
+  const normalizer = (sources.get('normalize-ir.ts') ?? '')
     .replace(
       '\nfunction normalizeContainer<',
       '\nexport const GATEWAY_KEYS = new Map<string, string>();\nfunction normalizeContainer<',
@@ -43,8 +63,8 @@ export async function loadHelperInternals(): Promise<HelperInternals> {
     throw new Error(
       'the pinned normalizer no longer keys gateways as expected',
     );
-  const source = (await readFile(join(tests, 'model-equivalence.ts'), 'utf8'))
-    .replaceAll("'@bpmn-script/transform'", `'${transform}'`)
+  const source = sources
+    .get('model-equivalence.ts')!
     .replace('\nfunction reduce(', '\nexport function reduce(')
     .replace(
       '\nfunction canonicalExpressions<',
@@ -59,9 +79,10 @@ export async function loadHelperInternals(): Promise<HelperInternals> {
     );
   const dir = await mkdtemp(join(tmpdir(), 'helper-'));
   try {
+    sources.set('model-equivalence.ts', source);
+    sources.set('normalize-ir.ts', normalizer);
+    for (const [name, text] of sources) await writeFile(join(dir, name), text);
     const file = join(dir, 'model-equivalence.ts');
-    await writeFile(file, source);
-    await writeFile(join(dir, 'normalize-ir.ts'), normalizer);
     const { reduce, canonicalExpressions } = await import(
       pathToFileURL(file).href
     );

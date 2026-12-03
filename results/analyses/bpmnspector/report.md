@@ -1,8 +1,8 @@
 # Analysis bpmnspector
 
-- Run: 2026-10-23T11:57:31.079Z
-- BPMNscript: v0.1.1 4989a312f8a63b55fe801ba94320f4c6a74d3611
-- Evaluation repository: b0cbca119f245d55750d6d484b6861def7e69171
+- Run: 2026-12-03T19:23:05.857Z
+- BPMNscript: v0.3.0 c9658f810b02a80e5b3880c3b8356520f3ee8949
+- Evaluation repository: 03e7b773c7ab4842e50d49b054cf5c99bb5f151d
 
 Tool: BPMNspector 1.1.0 (release jar, sha256 2bf1b40aabe376327ed641a5494deba602a8715d097d7cffab77d8b69b60a506), with jaxb-api 2.3.1 (sha1 8531ad5ac454cc2deb9d4d32c40c4d7451939b5d).
 Java: openjdk version "21.0.10" 2026-01-20 LTS.
@@ -11,31 +11,36 @@ Inputs: the golden files of the pinned BPMNscript checkout and the MIWG referenc
 
 ## golden
 
-Valid: 9 of 26.
+Valid: 10 of 31.
 
 | Rule | Files | Violations |
 | --- | ---: | ---: |
-| EXT.067 | 2 | 7 |
+| EXT.013 | 1 | 1 |
+| EXT.067 | 3 | 8 |
 | EXT.124 | 1 | 2 |
 | EXT.125 | 1 | 3 |
-| EXT.128 | 11 | 17 |
-| EXT.135 | 5 | 7 |
+| EXT.128 | 13 | 19 |
+| EXT.135 | 6 | 8 |
+| EXT.143 | 1 | 1 |
+| EXT.144 | 1 | 1 |
 | REF_EXISTENCE | 5 | 5 |
 | REF_TYPE | 1 | 1 |
 
 | Failing files with | Files |
 | --- | ---: |
-| EXT.128 (operationRef of a message event definition) | 11 |
+| EXT.128 (operationRef of a message event definition) | 13 |
 | REF_EXISTENCE or REF_TYPE (calledElement) | 6 |
-| either of the two | 14 |
-| neither (event-handlers, link-events, transactions) | 3 |
+| either of the two | 16 |
+| neither (compensation-steps, event-handlers, link-events, script-conditions, transactions) | 5 |
 
 | File | Valid | isExecutable | Violations |
 | --- | --- | --- | --- |
 | bad-service-task-no-binding | yes | true | - |
 | boundary-events | no | true | EXT.128 x2, REF_EXISTENCE x1 |
 | branch-and-race | no | true | EXT.128 x2 |
+| compensation-steps | no | true | EXT.067 x1, EXT.135 x1, EXT.143 x1, EXT.144 x1 |
 | compensation | yes | true | - |
+| connector | no | true | EXT.128 x1 |
 | documentation | no | true | REF_EXISTENCE x1 |
 | engine-attributes | no | true | EXT.128 x1, REF_EXISTENCE x1 |
 | event-handlers | no | true | EXT.135 x2 |
@@ -53,8 +58,11 @@ Valid: 9 of 26.
 | mail-and-shell | yes | true | - |
 | multiple-starts | no | true | EXT.128 x2 |
 | nested-subprocess | yes | true | - |
+| process-settings | no | true | EXT.128 x1 |
 | repetition | no | true | EXT.067 x6, REF_EXISTENCE x1 |
 | review-loop | no | true | REF_TYPE x1 |
+| script-conditions | no | true | EXT.013 x1 |
+| script-resources | yes | true | - |
 | task-kinds | no | true | EXT.128 x2 |
 | transactions | no | true | EXT.067 x1, EXT.135 x1 |
 | unstructured-goto | yes | true | - |

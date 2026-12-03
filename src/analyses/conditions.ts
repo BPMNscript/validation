@@ -6,11 +6,14 @@ import { join } from 'node:path';
 import {
   irToDsl,
   xmlToIr,
+  type BpmnDocument,
   type BpmnProcess,
+  type ConditionValue,
   type FlowContainer,
 } from '../../.tool/bpmnscript/packages/transform/out/index.js';
 import {
   compareModels,
+  conditionKey,
   type ElementDifference,
 } from '../../.tool/bpmnscript/tests/helpers/model-equivalence.ts';
 import { roundTrip } from '../roundtrip.ts';
@@ -101,7 +104,14 @@ function intDecimals(n: any): any {
 
 export function valueChange(a: string, b: string): string {
   if (a.startsWith('#{') && b === `$${a.slice(1)}`) return SIGIL;
-  if (!a.includes('${') && !a.includes('#{') && b.startsWith('${')) return BARE;
+  // A script's fence key is not bare text.
+  if (
+    !a.startsWith('```') &&
+    !a.includes('${') &&
+    !a.includes('#{') &&
+    b.startsWith('${')
+  )
+    return BARE;
   if (a !== b && a.trim() === b.trim()) return WHITESPACE;
   const [ta, tb] = [ast(a), ast(b)];
   if (
@@ -113,6 +123,10 @@ export function valueChange(a: string, b: string): string {
     return DECIMAL;
   return UNCLASSIFIED;
 }
+
+/** A condition as one string, so a script is compared by its fence key. */
+const asKey = (c: unknown): string | undefined =>
+  c === undefined ? undefined : conditionKey(c as ConditionValue);
 
 const at = (container: string, id: string) => `${container}\t${id}`;
 
@@ -200,10 +214,9 @@ export function classifyModel(m: ModelData) {
       const flow =
         a.flows.get(key) ??
         a.flows.get(at(d.container, d.element.replace(/\s?#\d+$/, '')));
-      const [from, to] = [f.a as string | undefined, f.b as string | undefined];
+      const [from, to] = [asKey(f.a), asKey(f.b)];
       const source = flow && a.elements.get(at(d.container, flow.sourceRef));
-      const match =
-        flow && matchOriginal(m, d.container, flow, f.a as string | undefined);
+      const match = flow && matchOriginal(m, d.container, flow, from);
       const originals = match?.flows ?? [];
       // Candidates with different warnings are never merged.
       const evidence = originals.map((o) => ({
@@ -405,12 +418,14 @@ function side(ir: BpmnProcess, canonicalExpressions: <T>(v: T) => T): Side {
       targetRef: f.targetRef,
       ...(f.conditionExpression !== undefined
         ? {
-            conditionExpression: f.conditionExpression,
-            canonical: (
-              canonicalExpressions({
-                conditionExpression: f.conditionExpression,
-              }) as { conditionExpression: string }
-            ).conditionExpression,
+            conditionExpression: conditionKey(f.conditionExpression),
+            canonical: conditionKey(
+              (
+                canonicalExpressions({
+                  conditionExpression: f.conditionExpression,
+                }) as { conditionExpression: ConditionValue }
+              ).conditionExpression,
+            ),
           }
         : {}),
     })),
@@ -421,6 +436,55 @@ const TARGET = [
   'sequenceFlow.conditionExpression',
   'exclusiveGateway.routeOrder',
 ];
+
+type Warning = { elementId: string; category: string };
+
+/**
+ * {@link classifyModel} over every process of `original` paired with the
+ * rebuilt process of its id, results concatenated in `original`'s order. A
+ * process one side lacks adds `only-a` or `only-b` to `other`, as the
+ * difference `compareDocuments` reports for it would.
+ */
+export function classifyDocument(
+  original: BpmnDocument,
+  rebuilt: BpmnDocument,
+  importWarnings: Warning[],
+  printWarnings: Warning[],
+  internals: Awaited<ReturnType<typeof loadHelperInternals>>,
+): ReturnType<typeof classifyModel> {
+  const { reduce, canonicalExpressions } = internals;
+  const out: ReturnType<typeof classifyModel> = {
+    flows: [],
+    gateways: [],
+    other: [],
+    loops: [],
+  };
+  const partners = new Map(rebuilt.map((p) => [p.id, p]));
+  for (const a of original) {
+    const b = partners.get(a.id);
+    if (b === undefined) {
+      out.other.push('only-a');
+      continue;
+    }
+    const r = classifyModel({
+      differences: compareModels(a, b).differences,
+      original: side(a, canonicalExpressions),
+      rebuilt: side(b, canonicalExpressions),
+      reducedOriginal: side(reduce(a), canonicalExpressions),
+      reducedRebuilt: side(reduce(b), canonicalExpressions),
+      importWarnings,
+      printWarnings,
+      gatewayKeys: internals.gatewayKeys(a),
+    });
+    out.flows.push(...r.flows);
+    out.gateways.push(...r.gateways);
+    out.other.push(...r.other);
+    out.loops.push(...r.loops);
+  }
+  const ids = new Set(original.map((p) => p.id));
+  for (const b of rebuilt) if (!ids.has(b.id)) out.other.push('only-b');
+  return out;
+}
 
 type CorpusRow = {
   key: string;
@@ -450,18 +514,13 @@ async function measure(
         `${row.key} no longer round-trips: ${rt.measurement.kind}`,
       );
     const original = await xmlToIr(xml);
-    const rebuilt = (await xmlToIr(rt.rebuilt)).ir;
-    const { reduce, canonicalExpressions } = internals;
-    const result = classifyModel({
-      differences: compareModels(original.ir, rebuilt).differences,
-      original: side(original.ir, canonicalExpressions),
-      rebuilt: side(rebuilt, canonicalExpressions),
-      reducedOriginal: side(reduce(original.ir), canonicalExpressions),
-      reducedRebuilt: side(reduce(rebuilt), canonicalExpressions),
-      importWarnings: original.warnings,
-      printWarnings: irToDsl(original.ir).warnings,
-      gatewayKeys: internals.gatewayKeys(original.ir),
-    });
+    const result = classifyDocument(
+      original.processes,
+      (await xmlToIr(rt.rebuilt)).processes,
+      original.warnings,
+      irToDsl(original.processes).warnings,
+      internals,
+    );
     return {
       key: row.key,
       flows: result.flows.map(({ cause, warnings, matchedBy, print }) => ({

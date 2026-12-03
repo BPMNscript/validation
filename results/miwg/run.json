@@ -1,10 +1,10 @@
 {
   "stage": "miwg",
-  "started": "2026-10-19T21:51:58.716Z",
-  "finished": "2026-10-19T21:52:10.383Z",
+  "started": "2026-12-03T17:59:11.686Z",
+  "finished": "2026-12-03T17:59:24.050Z",
   "tool": {
-    "sha": "4989a312f8a63b55fe801ba94320f4c6a74d3611",
-    "tag": "v0.1.1"
+    "sha": "c9658f810b02a80e5b3880c3b8356520f3ee8949",
+    "tag": "v0.3.0"
   },
   "engine": {
     "image": "operaton/operaton:2.1.0",
@@ -29,10 +29,10 @@
     }
   },
   "evaluation": {
-    "commit": "82231f056bb518acaff1131b6f0bcd1a2e6287c2",
+    "commit": "349ba0e4af6253821db6419be2e27d1cb07da0f4",
     "dirty": false
   },
-  "node": "v24.19.0",
+  "node": "v24.13.1",
   "inputs": {
     "repo": "https://github.com/bpmn-miwg/bpmn-miwg-test-suite.git",
     "commit": "386baa55bf9a200f13ce26bef18557eceb19031f",

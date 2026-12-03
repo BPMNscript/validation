@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
   BARE,
+  classifyDocument,
   classifyModel,
   DECIMAL,
   EVENT_BASED,
@@ -208,13 +209,15 @@ test('a route-order difference has the causes of its routes, and a loop head kee
   ]);
 });
 
-test('the helper internals keep the sigil of a body and reduce a model', async () => {
+test('the helper internals give both openers one sigil and reduce a model', async () => {
   const { canonicalExpressions, reduce } = await loadHelperInternals();
   const canonical = (c: string) =>
     canonicalExpressions({ conditionExpression: c }).conditionExpression;
-  assert.equal(canonical('#{ok}').slice(1), canonical('${ok}').slice(1));
-  assert.deepEqual([canonical('#{ok}')[0], canonical('${ok}')[0]], ['#', '$']);
-  const { ir } = await xmlToIr(`<?xml version="1.0" encoding="UTF-8"?>
+  assert.equal(canonical('#{ok}'), canonical('${ok}'));
+  assert.equal(canonical('${ok}')[0], '$');
+  const {
+    processes: [ir],
+  } = await xmlToIr(`<?xml version="1.0" encoding="UTF-8"?>
 <bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:camunda="http://camunda.org/schema/1.0/bpmn" id="d">
   <bpmn:process id="p" isExecutable="true">
     <bpmn:startEvent id="s"/>
@@ -284,4 +287,96 @@ test('flows that share a condition are told apart by the comparison keys, and ne
   assert.deepEqual(result(data(new Map())), [
     { matchedBy: 'ambiguous', warnings: [], print: false },
   ]);
+});
+
+test('a two-process document is classified process by process, and a lost process is one other difference', async () => {
+  const internals = await loadHelperInternals();
+  const process = (id: string, condition: string) =>
+    `<bpmn:process id="${id}" isExecutable="true">
+    <bpmn:startEvent id="${id}s"/>
+    <bpmn:exclusiveGateway id="${id}g"/>
+    <bpmn:endEvent id="${id}e"/>
+    <bpmn:endEvent id="${id}f"/>
+    <bpmn:sequenceFlow id="${id}0" sourceRef="${id}s" targetRef="${id}g"/>
+    <bpmn:sequenceFlow id="${id}1" sourceRef="${id}g" targetRef="${id}e"><bpmn:conditionExpression>\${${condition}}</bpmn:conditionExpression></bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="${id}2" sourceRef="${id}g" targetRef="${id}f"><bpmn:conditionExpression>\${not ok}</bpmn:conditionExpression></bpmn:sequenceFlow>
+  </bpmn:process>`;
+  const document = async (...processes: string[]) =>
+    (
+      await xmlToIr(
+        `<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" id="d">${processes.join('')}</bpmn:definitions>`,
+      )
+    ).processes;
+  const original = await document(process('a', 'ok'), process('b', 'ok'));
+  const rows: [string, Awaited<ReturnType<typeof document>>, unknown][] = [
+    [
+      'a condition changed in the second process',
+      await document(process('a', 'ok'), process('b', 'fine')),
+      {
+        flows: [UNCLASSIFIED],
+        gateways: [{ causes: [UNCLASSIFIED], reordered: false }],
+        other: [],
+        loops: [],
+      },
+    ],
+    [
+      'the first process lost',
+      await document(process('b', 'ok')),
+      { flows: [], gateways: [], other: ['only-a'], loops: [] },
+    ],
+  ];
+  assert.deepEqual(
+    rows.map(([title, rebuilt]) => {
+      const r = classifyDocument(original, rebuilt, [], [], internals);
+      return [title, { ...r, flows: r.flows.map((f) => f.cause) }];
+    }),
+    rows.map(([title, , expected]) => [title, expected]),
+  );
+});
+
+test('a script condition is classified through its fence key, whether it changes, turns into an expression or is dropped', async () => {
+  const internals = await loadHelperInternals();
+  const process = (condition: string) =>
+    `<bpmn:process id="p" isExecutable="true">
+    <bpmn:startEvent id="s"/>
+    <bpmn:inclusiveGateway id="g"/>
+    <bpmn:endEvent id="e"/>
+    <bpmn:endEvent id="f"/>
+    <bpmn:sequenceFlow id="f0" sourceRef="s" targetRef="g"/>
+    <bpmn:sequenceFlow id="f1" sourceRef="g" targetRef="e">${condition}</bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="f2" sourceRef="g" targetRef="f"><bpmn:conditionExpression>\${not ok}</bpmn:conditionExpression></bpmn:sequenceFlow>
+  </bpmn:process>`;
+  const script = (code: string) =>
+    `<bpmn:conditionExpression xsi:type="bpmn:tFormalExpression" language="JavaScript">${code}</bpmn:conditionExpression>`;
+  const document = async (condition: string) =>
+    (
+      await xmlToIr(
+        `<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" id="d">${process(condition)}</bpmn:definitions>`,
+      )
+    ).processes;
+  const rows: [string, string, string, unknown][] = [
+    ['an unchanged script', script('x > 1'), script('x > 1'), []],
+    [
+      'a script that turns into an expression',
+      script('x > 1'),
+      '<bpmn:conditionExpression>${x > 1}</bpmn:conditionExpression>',
+      [UNCLASSIFIED],
+    ],
+    ['a script that is dropped', script('x > 1'), '', [ONLY_ROUTE]],
+  ];
+  const result = [];
+  for (const [title, a, b] of rows) {
+    const r = classifyDocument(
+      await document(a),
+      await document(b),
+      [],
+      [],
+      internals,
+    );
+    result.push([title, r.flows.map((f) => f.cause)]);
+  }
+  assert.deepEqual(
+    result,
+    rows.map(([title, , , causes]) => [title, causes]),
+  );
 });
