@@ -22,9 +22,9 @@ import { corpusBlob, readResults } from './inputs.ts';
 import { mdTable, share } from './table.ts';
 
 const MARKER = '// unstructured region: hand-repair required';
-const DROPPED = new RegExp(`^${MARKER} \\(dropped edge into (.+)\\)$`);
+const DROPPED = new RegExp(`^${MARKER} \\(route into '(.+)' left out\\)$`);
 const DEGRADED = new RegExp(
-  `^${MARKER} \\(split (.+) degraded to jumps; was ([\\w-]+)\\)$`,
+  `^${MARKER} \\(split '(.+)' printed as jumps, was ([\\w-]+)\\)$`,
 );
 const FLOW_CONTAINERS = ['process', 'subprocess', 'transaction'];
 
