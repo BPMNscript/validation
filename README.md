@@ -6,26 +6,43 @@
 # BPMNscript evaluation
 
 Measures whether BPMN 2.0 models survive a round trip through [BPMNscript](https://github.com/BPMNscript/bpmnscript).
-For each model, the harness imports the XML, prints it as a BPMNscript program, compiles that program back to XML and compares the two models, allowing only the differences that [docs/method.md](docs/method.md#tolerances) argues Operaton executes the same way.
-Where the stage uses an engine, Operaton also deploys both, and a rebuild that does not deploy fails.
+
+```mermaid
+flowchart LR
+    ORIG["original .bpmn"] -- "bpmns parse" --> SRC[".bpmnscript"]
+    SRC -- "bpmns build" --> REB["rebuilt .bpmn"]
+    ORIG & REB --> CMP["compare models<br/>(documented tolerances)"]
+    ORIG & REB --> DEP["Operaton deploys both"]
+```
+
+The verdict is a model comparison up to [documented tolerances](docs/method.md#tolerances).
+Operaton deploys both models and never runs them.
+The generated stage compiles fuzz-generated programs to the original `.bpmn` and skips the engine.
 
 ## Results
 
-The committed results are measured at BPMNscript v0.3.0, the commit pinned in `tool.json`.
-A model passes when its rebuild is equivalent for Operaton and the import dropped nothing Operaton reads.
-Two filters keep a model out of the rate: the input lies outside the population (for example, Operaton refuses to deploy the original), or the original contains an element Operaton fails on whenever a run reaches it.
-[docs/method.md](docs/method.md) defines every category, tolerance and filter.
+Measured at BPMNscript v0.3.0, the commit pinned in `tool.json`.
+A model passes when the comparison holds, the rebuild deploys and the import dropped nothing Operaton reads.
 
-| Stage                                      | Input                                                                                                                                       | Result                                                                    |
-| ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
-| [`generated`](results/generated/report.md) | programs from the BPMNscript fuzz generator, seeds 1 to 2000, in three statement orderings                                                  | 5,985 of 5,988 programs pass (99.9 %)                                     |
-| [`purposive`](results/purposive/report.md) | the BPMNscript examples and golden files, and every BPMN file of the Operaton repository and the Camunda 7 examples repository, in six sets | 2,420 of 2,475 models pass (97.8 %), summed over the six sets             |
-| [`miwg`](results/miwg/report.md)           | the MIWG reference models                                                                                                                   | 2 of 22 pass (9.1 %), and BPMNscript refuses the other 20 as out of scope |
-| [`corpus`](results/corpus/report.md)       | BPMN files mined from GitHub that use Camunda or Operaton attributes and deploy ([sampling](docs/method.md#mined-corpus))                   | 5,630 of 5,946 distinct files pass (94.7 %)                               |
-| [`notation`](results/notation/report.md)   | the 35 BPMNscript examples, counting non-whitespace characters of each program and of its XML                                               | median XML to source ratio 6.68, and every program is shorter             |
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/pass-rates-dark.svg">
+  <img alt="Pass rates at BPMNscript v0.3.0: real-world corpus 5,630 of 5,946 (94.7 %), engine repositories and examples 2,420 of 2,475 (97.8 %), generated programs 5,985 of 5,988 (99.9 %)" src="docs/images/pass-rates-light.svg">
+</picture>
 
-The notation stage counts the XML without the diagram and the collaboration.
-Three [analyses](docs/method.md#analyses) in `results/analyses/` look closer at these results.
+| Stage                                      | Input                                                                                                  | Result                                                                    |
+| ------------------------------------------ | ------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------- |
+| [`generated`](results/generated/report.md) | fuzz-generated programs, seeds 1 to 2000, in three statement orderings                                 | 5,985 of 5,988 programs pass (99.9 %)                                     |
+| [`purposive`](results/purposive/report.md) | BPMNscript examples and golden files, the Operaton and Camunda 7 repositories                          | 2,420 of 2,475 models pass (97.8 %), summed over six sets                 |
+| [`miwg`](results/miwg/report.md)           | the MIWG reference models                                                                              | 2 of 22 pass (9.1 %), and BPMNscript refuses the other 20 as out of scope |
+| [`corpus`](results/corpus/report.md)       | GitHub files with Camunda or Operaton attributes that deploy ([sampling](docs/method.md#mined-corpus)) | 5,630 of 5,946 distinct files pass (94.7 %)                               |
+| [`notation`](results/notation/report.md)   | the 35 BPMNscript examples, non-whitespace characters                                                  | median XML to source ratio 6.68, and every program is shorter             |
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/notation-dark.svg">
+  <img alt="35 example programs: 20,064 characters of BPMNscript against 128,848 characters of BPMN XML, median ratio 6.68" src="docs/images/notation-light.svg">
+</picture>
+
+[docs/method.md](docs/method.md) defines every category, tolerance and filter, and three [analyses](docs/method.md#analyses) look closer at these results.
 
 ## Running it
 
@@ -34,33 +51,26 @@ The `purposive`, `miwg` and `corpus` stages deploy to Operaton in Docker.
 
 ```sh
 npm ci
-npm run tool            # clone and build BPMNscript at the pinned commit
-npm run stage -- miwg   # run one stage
-```
-
-Each stage writes to `results/<stage>/`, or to `--out <dir>`.
-`npm run stage -- generated --seeds 1-200` runs a quick subset of the generated stage.
-
-The corpus needs its files fetched first.
-This can take several hours because of GitHub rate limits, and the files are stored in `.cache/corpus/`:
-
-```sh
-npm run acquire           # resumes where it stopped; GITHUB_TOKEN is used if set
+npm run tool                               # clone and build BPMNscript at the pinned commit
+npm run stage -- miwg                      # run one stage
+npm run stage -- generated --seeds 1-200   # a quick subset of the generated stage
+npm run acquire                            # corpus files first; hours, resumes, uses GITHUB_TOKEN
 npm run stage -- corpus
 ```
 
+Each stage writes to `results/<stage>/`, or to `--out <dir>`.
+
 ### Measuring a local checkout
 
-To measure any other BPMNscript checkout, build it (`npm ci` and `npm run build` there) and pass it with `--tool`:
+Build another BPMNscript checkout (`npm ci` and `npm run build` there) and pass it with `--tool`:
 
 ```sh
 npm run stage -- notation --tool ../bpmnscript --out /tmp/notation-local
 npm run analysis -- conditions --tool ../bpmnscript --out /tmp/conditions-local
 ```
 
-The run reads that checkout instead of `.tool/bpmnscript` and skips the clone, build and pin checks.
-`--out` is required and a directory under `results/` is refused, so the committed results always come from the pin.
-`run.json` and the `BPMNscript:` line of `report.md` give the checkout's path and commit, its exact tag if it has one, and `dirty` when it has uncommitted changes.
+`--out` is required and refuses a directory under `results/`, so the committed results always come from the pin.
+[docs/method.md](docs/method.md#results) says how `run.json` records the checkout.
 
 ## Contributing
 

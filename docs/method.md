@@ -156,6 +156,8 @@ Each stage writes three files:
   A `DIVERGENT` row lists what differs in `differenceKinds`, and in `unwarnedDifferences` how many of those differences are on an element without a warning (see `unwarnedDifferences` in `src/roundtrip.ts`).
   A row whose import dropped something Operaton reads lists `dropped what Operaton reads` among its kinds, and that drop always has its warning.
 - `run.json`: the pins, the engine settings, and the commit of this repository.
+  A run with `--tool` reads that checkout in place of `.tool/bpmnscript` and skips the clone, build and pin checks.
+  `run.json` and the `BPMNscript:` line of `report.md` then give the checkout's path and commit, its exact tag if it has one, and `dirty` when it has uncommitted changes.
 - `report.md`: the tables.
   A `DIVERGENT` row falls on exactly one of three lines of the divergence table: every remaining difference is on an element with a warning, some difference is on an element without one, or the row carries a warning that is not matched to elements (a generated program records only whether its import or print warned).
 
