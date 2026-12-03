@@ -3,7 +3,7 @@
 ## Measuring a model
 
 Two filters run before the round trip.
-A row either one catches is out of scope for the evaluation and outside every rate (see [Pass rate](#pass-rate)):
+A row either one catches is outside the population and outside every rate (see [Pass rate](#pass-rate)):
 
 - `INVALID_INPUT`: the input isn't part of the population, for example an original Operaton refuses to deploy.
 - `ALWAYS_FAILS`: the original deploys, but contains an element Operaton fails on whenever a run reaches it, such as a route condition Operaton reads as text or a delegate expression that evaluates to text.
@@ -26,7 +26,7 @@ The helper reports facts, and `src/classify.ts` turns them into exactly one cate
 - `OUT_OF_SCOPE`: BPMNscript refused the model and named the construct it can't express.
 - `TOOL_ERROR`: the CLI crashed, timed out, or wrote something it couldn't read back, or the models match but the rebuild does not deploy (step `deploy`).
 
-The stages marked "Engine" deploy both the original and the rebuild to Operaton, then delete them again.
+The `purposive`, `miwg` and `corpus` stages deploy both the original and the rebuild to Operaton, then delete them again.
 An original the engine refuses is `INVALID_INPUT` even if it also contains an element Operaton fails on whenever a run reaches it, and whether the rebuild deploys is recorded beside the category.
 A rebuild deploys when the engine accepts it and it yields at least as many process definitions as the original, so a rebuild that loses an executable process does not deploy.
 The `miwg` stage records the original's deployment without making it a gate, because 21 of the 22 reference models deploy no process definition as published.
@@ -139,7 +139,7 @@ npm run analysis -- conditions --out <dir>
   The tag is null for an untagged commit.
   `npm run tool` clones from `BPMNSCRIPT_REPO` when it is set, else from a `bpmnscript` checkout beside this repository's main working tree when that holds the pinned commit, else from `repo`.
 - `engine/Dockerfile`: the Operaton image by digest, plus the three mail libraries it needs, with checksums.
-- `src/fetch.ts`: the commits of the MIWG suite and the Operaton and Camunda 7 repositories.
+- `src/fetch.ts`: the commits of the MIWG suite, the Operaton repository and the Camunda 7 examples repository.
 - `src/frame.ts`: the corpus frame by DOI and checksum.
 
 The engine runs with `enforceHistoryTimeToLive` and the job executor switched off, so an original without a history time to live and its rebuild, which keeps the absence, both deploy, and no timer fires during a check.

@@ -6,8 +6,8 @@
 # BPMNscript evaluation
 
 Measures whether BPMN 2.0 models survive a round trip through [BPMNscript](https://github.com/BPMNscript/bpmnscript).
-For each model, the harness imports the XML, prints it as a BPMNscript program, compiles that program back to XML and compares the two models.
-Where the stage runs an engine, Operaton deploys both the original and the rebuild, so a model counts as passing only when the rebuild deploys and Operaton runs it the same way as the original.
+For each model, the harness imports the XML, prints it as a BPMNscript program, compiles that program back to XML and compares the two models, allowing only the differences that [docs/method.md](docs/method.md#tolerances) argues Operaton executes the same way.
+Where the stage uses an engine, Operaton also deploys both, and a rebuild that does not deploy fails.
 
 ## Results
 
@@ -16,13 +16,13 @@ A model passes when its rebuild is equivalent for Operaton and the import droppe
 Two filters keep a model out of the rate: the input lies outside the population (for example, Operaton refuses to deploy the original), or the original contains an element Operaton fails on whenever a run reaches it.
 [docs/method.md](docs/method.md) defines every category, tolerance and filter.
 
-| Stage                                      | Input                                                                                                                 | Result                                                                    |
-| ------------------------------------------ | --------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
-| [`generated`](results/generated/report.md) | programs from the BPMNscript fuzz generator, seeds 1 to 2000, in three statement orderings                            | 5,985 of 5,988 programs pass (99.9 %)                                     |
-| [`purposive`](results/purposive/report.md) | the BPMNscript examples and golden files, and every BPMN file of the Operaton and Camunda 7 repositories, in six sets | 2,420 of 2,475 models pass (97.8 %), summed over the six sets             |
-| [`miwg`](results/miwg/report.md)           | the MIWG reference models                                                                                             | 2 of 22 pass (9.1 %), and BPMNscript refuses the other 20 as out of scope |
-| [`corpus`](results/corpus/report.md)       | BPMN files mined from GitHub ([sampling](docs/method.md#mined-corpus))                                                | 5,630 of 5,946 distinct files pass (94.7 %)                               |
-| [`notation`](results/notation/report.md)   | the 35 BPMNscript examples, counting non-whitespace characters of each program and of its XML                         | median XML to source ratio 6.68, and every program is shorter             |
+| Stage                                      | Input                                                                                                                                       | Result                                                                    |
+| ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
+| [`generated`](results/generated/report.md) | programs from the BPMNscript fuzz generator, seeds 1 to 2000, in three statement orderings                                                  | 5,985 of 5,988 programs pass (99.9 %)                                     |
+| [`purposive`](results/purposive/report.md) | the BPMNscript examples and golden files, and every BPMN file of the Operaton repository and the Camunda 7 examples repository, in six sets | 2,420 of 2,475 models pass (97.8 %), summed over the six sets             |
+| [`miwg`](results/miwg/report.md)           | the MIWG reference models                                                                                                                   | 2 of 22 pass (9.1 %), and BPMNscript refuses the other 20 as out of scope |
+| [`corpus`](results/corpus/report.md)       | BPMN files mined from GitHub that use Camunda or Operaton attributes and deploy ([sampling](docs/method.md#mined-corpus))                   | 5,630 of 5,946 distinct files pass (94.7 %)                               |
+| [`notation`](results/notation/report.md)   | the 35 BPMNscript examples, counting non-whitespace characters of each program and of its XML                                               | median XML to source ratio 6.68, and every program is shorter             |
 
 The notation stage counts the XML without the diagram and the collaboration.
 Three [analyses](docs/method.md#analyses) in `results/analyses/` look closer at these results.
