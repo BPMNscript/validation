@@ -248,7 +248,7 @@ const rows: [string, string, Seen][] = [
       measurement: {
         kind: 'refused',
         construct: 'UnsupportedServiceTaskFormError',
-        reason: refusalReason(UNBOUND_ERROR, UNBOUND('t1')),
+        reason: `${UNBOUND_ERROR.name}: ${UNBOUND_ERROR.message.split('\n')[0]!.replace("'t1'", "'...'")}`,
         message: UNBOUND_ERROR.message,
       },
       rebuilt: false,
@@ -324,6 +324,16 @@ test('refusals share a reason exactly when they differ only in ids, names and co
   assert.deepEqual(
     [two === four, unbound === other, two === unbound],
     [true, true, false],
+  );
+  // The key is the class and first line, with the count and the id masked.
+  const documentError = await refusal(cases[1]![1]);
+  const unboundError = await refusal(cases[2]![1]);
+  assert.deepEqual(
+    [two, unbound],
+    [
+      `${documentError.name}: ${String((documentError as { detail?: unknown }).detail).replace('4', 'N')}`,
+      `${unboundError.name}: ${unboundError.message.split('\n')[0]!.replace("'t1'", "'...'")}`,
+    ],
   );
 });
 
