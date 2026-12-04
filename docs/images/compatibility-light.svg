@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="246" viewBox="0 0 720 246" role="img" aria-labelledby="title">
+<title id="title">Compatibility with existing BPMN models at BPMNscript v0.3.0. Real-world GitHub models, 5,946: works as is 1,819 (30.6 %), works after small automatic changes 3,811 (64.1 %), needs manual changes 263 (4.4 %), not supported 53 (0.9 %). Engine repositories and examples, 2,475: works as is 371 (15.0 %), works after small automatic changes 2,049 (82.8 %), needs manual changes 49 (2.0 %), not supported 6 (0.2 %).</title>
+<g font-family="Arial, Helvetica, sans-serif" font-size="14">
+<text x="2" y="14" fill="#1f2328">Real-world GitHub models</text>
+<text x="718" y="14" fill="#1f2328" font-weight="bold" text-anchor="end">5,946 models</text>
+<clipPath id="bar0"><rect x="2" y="22" width="716" height="24" rx="3"/></clipPath>
+<g clip-path="url(#bar0)">
+<rect x="2" y="22" width="716" height="24" fill="#4263eb"/>
+<rect x="221.04" y="22" width="496.96" height="24" fill="#91a7ff"/>
+<rect x="679.95" y="22" width="38.05" height="24" fill="#f08c00"/>
+<rect x="711.62" y="22" width="6.38" height="24" fill="#868e96"/>
+</g>
+<text x="8" y="38" fill="#ffffff" font-size="12">1,819 (30.6 %)</text>
+<text x="227.04" y="38" fill="#1f2328" font-size="12">3,811 (64.1 %)</text>
+<text x="2" y="76" fill="#1f2328">Engine repositories and examples</text>
+<text x="718" y="76" fill="#1f2328" font-weight="bold" text-anchor="end">2,475 models</text>
+<clipPath id="bar1"><rect x="2" y="84" width="716" height="24" rx="3"/></clipPath>
+<g clip-path="url(#bar1)">
+<rect x="2" y="84" width="716" height="24" fill="#4263eb"/>
+<rect x="109.33" y="84" width="608.67" height="24" fill="#91a7ff"/>
+<rect x="701.82" y="84" width="16.18" height="24" fill="#f08c00"/>
+<rect x="716" y="84" width="2" height="24" fill="#868e96"/>
+</g>
+<text x="8" y="100" fill="#ffffff" font-size="12">371 (15.0 %)</text>
+<text x="115.33" y="100" fill="#1f2328" font-size="12">2,049 (82.8 %)</text>
+<text x="470" y="128" fill="#59636e" font-size="12" text-anchor="end">Real-world GitHub models</text>
+<text x="718" y="128" fill="#59636e" font-size="12" text-anchor="end">Engine repositories and examples</text>
+<rect x="2" y="139" width="12" height="12" rx="2" fill="#4263eb"/>
+<text x="22" y="150" fill="#1f2328">Works as is</text>
+<text x="470" y="150" fill="#1f2328" text-anchor="end">1,819 (30.6 %)</text>
+<text x="718" y="150" fill="#1f2328" text-anchor="end">371 (15.0 %)</text>
+<rect x="2" y="161" width="12" height="12" rx="2" fill="#91a7ff"/>
+<text x="22" y="172" fill="#1f2328">Works after small automatic changes</text>
+<text x="470" y="172" fill="#1f2328" text-anchor="end">3,811 (64.1 %)</text>
+<text x="718" y="172" fill="#1f2328" text-anchor="end">2,049 (82.8 %)</text>
+<rect x="2" y="183" width="12" height="12" rx="2" fill="#f08c00"/>
+<text x="22" y="194" fill="#1f2328">Needs manual changes</text>
+<text x="470" y="194" fill="#1f2328" text-anchor="end">263 (4.4 %)</text>
+<text x="718" y="194" fill="#1f2328" text-anchor="end">49 (2.0 %)</text>
+<rect x="2" y="205" width="12" height="12" rx="2" fill="#868e96"/>
+<text x="22" y="216" fill="#1f2328">Not supported</text>
+<text x="470" y="216" fill="#1f2328" text-anchor="end">53 (0.9 %)</text>
+<text x="718" y="216" fill="#1f2328" text-anchor="end">6 (0.2 %)</text>
+<text x="2" y="242" fill="#59636e" font-size="12">BPMNscript v0.3.0. Each bar is 100 % of the deployable models in its set.</text>
+</g>
+</svg>

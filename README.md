@@ -73,8 +73,10 @@ npm run analysis -- conditions --tool ../bpmnscript --out /tmp/conditions-local
 
 ## Contributing
 
-The [contributing guide](https://github.com/BPMNscript/.github/blob/main/CONTRIBUTING.md) of the BPMNscript organization covers issues and pull requests.
-Run these checks before opening a pull request:
+To contribute, please first read the [contributing guide](https://github.com/BPMNscript/.github/blob/main/CONTRIBUTING.md) of the BPMNscript organization.
+Please open bugs and feature requests as issues, and ask questions in [Discussions](https://github.com/BPMNscript/bpmnscript/discussions).
+Pull requests are welcome.
+This repository has no contributing guide of its own, so its specifics are these checks, which should pass before you open a pull request:
 
 ```sh
 npm test
