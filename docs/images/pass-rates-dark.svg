@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="200" viewBox="0 0 720 200" role="img" aria-labelledby="title">
+<title id="title">Pass rates at BPMNscript v0.3.0: real-world corpus 5,630 of 5,946 (94.7 %), engine repositories and examples 2,420 of 2,475 (97.8 %), generated programs 5,985 of 5,988 (99.9 %)</title>
+<g font-family="Arial, Helvetica, sans-serif" font-size="14">
+<text x="2" y="14" fill="#e6edf3">Real-world corpus</text>
+<text x="718" y="14" fill="#e6edf3" font-weight="bold" text-anchor="end">5,630 of 5,946 (94.7 %)</text>
+<rect x="2" y="22" width="716" height="16" rx="3" fill="#30363d"/>
+<rect x="2" y="22" width="677.95" height="16" rx="3" fill="#4263eb"/>
+<text x="2" y="64" fill="#e6edf3">Engine repositories and examples</text>
+<text x="718" y="64" fill="#e6edf3" font-weight="bold" text-anchor="end">2,420 of 2,475 (97.8 %)</text>
+<rect x="2" y="72" width="716" height="16" rx="3" fill="#30363d"/>
+<rect x="2" y="72" width="700.09" height="16" rx="3" fill="#4263eb"/>
+<text x="2" y="114" fill="#e6edf3">Generated programs</text>
+<text x="718" y="114" fill="#e6edf3" font-weight="bold" text-anchor="end">5,985 of 5,988 (99.9 %)</text>
+<rect x="2" y="122" width="716" height="16" rx="3" fill="#30363d"/>
+<rect x="2" y="122" width="715.64" height="16" rx="3" fill="#4263eb"/>
+<text x="2" y="156" fill="#9198a1" font-size="12">0 %</text>
+<text x="718" y="156" fill="#9198a1" font-size="12" text-anchor="end">100 %</text>
+<text x="2" y="196" fill="#9198a1" font-size="12">BPMNscript v0.3.0. A model passes when its rebuild is equivalent to the original up to documented tolerances.</text>
+</g>
+</svg>
